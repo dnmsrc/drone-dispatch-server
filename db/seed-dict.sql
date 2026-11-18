@@ -20,9 +20,12 @@ SET NAMES utf8mb4;
 
 -- ───────────────────────── 字典类型（纯枚举，当前 1 行）─────────────────────────
 
--- sort 决定类型在管理端列表中的顺序（升序）；新增自定义枚举类型由服务端取 max(sort)+1 排到末尾
+-- sort 决定类型在管理端列表中的顺序（升序）；新增自定义枚举类型由服务端取 max(sort)+1 排到末尾。
+-- system_flag=1：order_status 是系统级枚举，被订单/看板/状态标签引用，必须禁止删除
+--   （deleteType 只保护 flag=1 的类型；标成 0 会让一次误删级联清空 9 个订单状态）。
+-- 存量库用 db/alter-dict-order-status-system-flag.sql 修正。
 INSERT IGNORE INTO sys_dict (dict_code, dict_name, system_flag, remark, sort) VALUES
-    ('order_status', '订单状态', 0, '订单生命周期状态枚举（系统级下拉，不带价格；可按业务扩展）', 1);
+    ('order_status', '订单状态', 1, '订单生命周期状态枚举（系统级下拉，不带价格；可按业务扩展）', 1);
 
 -- ─────────────────────── 订单状态 order_status ────────────────────
 
