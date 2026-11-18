@@ -23,6 +23,8 @@ import com.skyshow.dispatch.repository.ScheduleDayRepository;
 import com.skyshow.dispatch.repository.SysConfigRepository;
 import com.skyshow.dispatch.security.LoginUser;
 import com.skyshow.dispatch.security.LoginUserHolder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -46,6 +48,8 @@ import java.util.TreeSet;
  */
 @Service
 public class ScheduleService {
+
+    private static final Logger log = LoggerFactory.getLogger(ScheduleService.class);
 
     private static final String ROLE_ADMIN = "ADMIN";
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
@@ -400,11 +404,22 @@ public class ScheduleService {
                 .orElse(DEFAULT_SLOTS);
     }
 
+    /** 读预约窗口：配置缺失或被改脏时回退默认值并告警，读接口不因一条脏配置 500 */
     private int readBookingWindow() {
-        return configRepository.findValue(ConfigKeys.SCHEDULE_BOOKING_WINDOW)
-                .map(String::trim).filter(s -> !s.isEmpty())
-                .map(Integer::parseInt)
-                .orElse(DEFAULT_WINDOW);
+        String raw = configRepository.findValue(ConfigKeys.SCHEDULE_BOOKING_WINDOW)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .orElse(null);
+        if (raw == null) {
+            return DEFAULT_WINDOW;
+        }
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            log.warn("sys_config.{} 的值「{}」不是整数，回退默认 {} 天；请在管理端重新保存档期设置",
+                    ConfigKeys.SCHEDULE_BOOKING_WINDOW, raw, DEFAULT_WINDOW);
+            return DEFAULT_WINDOW;
+        }
     }
 
     private List<String> parseSlots(String json) {

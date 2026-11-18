@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -329,22 +330,38 @@ public class PricingService {
         return status != null && status == 0 ? 0 : 1;
     }
 
-    /** 从 sys_config 读 decimal 配置，缺失或非法时给默认值 */
+    /** 从 sys_config 读 decimal 配置；缺失或被改脏时回退默认值并告警（读接口不因一条脏配置 500） */
     private BigDecimal readDecimal(String key, BigDecimal fallback) {
-        return configRepository.findValue(key)
+        Optional<String> raw = configRepository.findValue(key)
                 .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .map(BigDecimal::new)
-                .orElse(fallback);
+                .filter(s -> !s.isEmpty());
+        if (raw.isEmpty()) {
+            return fallback;
+        }
+        try {
+            return new BigDecimal(raw.get());
+        } catch (NumberFormatException e) {
+            log.warn("sys_config.{} 的值「{}」不是合法数字，回退默认 {}；请在管理端重新保存计价配置",
+                    key, raw.get(), fallback.toPlainString());
+            return fallback;
+        }
     }
 
-    /** 从 sys_config 读 int 配置，缺失或非法时给默认值 */
+    /** 从 sys_config 读 int 配置；缺失或被改脏时回退默认值并告警 */
     private int readInt(String key, int fallback) {
-        return configRepository.findValue(key)
+        Optional<String> raw = configRepository.findValue(key)
                 .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .map(Integer::parseInt)
-                .orElse(fallback);
+                .filter(s -> !s.isEmpty());
+        if (raw.isEmpty()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(raw.get());
+        } catch (NumberFormatException e) {
+            log.warn("sys_config.{} 的值「{}」不是整数，回退默认 {}；请在管理端重新保存计价配置",
+                    key, raw.get(), fallback);
+            return fallback;
+        }
     }
 
     /**

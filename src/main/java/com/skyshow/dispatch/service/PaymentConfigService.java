@@ -7,9 +7,12 @@ import com.skyshow.dispatch.dto.payment.PaymentConfigVO;
 import com.skyshow.dispatch.repository.SysConfigRepository;
 import com.skyshow.dispatch.security.LoginUser;
 import com.skyshow.dispatch.security.LoginUserHolder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 /**
  * 支付配置服务：本期只管「支付时限」一个标量。
@@ -19,6 +22,8 @@ import java.math.BigDecimal;
  */
 @Service
 public class PaymentConfigService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentConfigService.class);
 
     private static final String ROLE_ADMIN = "ADMIN";
 
@@ -69,12 +74,24 @@ public class PaymentConfigService {
         return readExpire();
     }
 
+    /**
+     * 读支付时限：配置缺失 / 被人工改脏（非整数）时回退默认值并告警，而不是让读接口 500。
+     * 读路径不写库 —— 修正配置应由管理端保存动作完成。
+     */
     private int readExpire() {
-        return configRepository.findValue(ConfigKeys.PAY_EXPIRE_MINUTES)
+        Optional<String> raw = configRepository.findValue(ConfigKeys.PAY_EXPIRE_MINUTES)
                 .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .map(Integer::parseInt)
-                .orElse(DEFAULT_EXPIRE);
+                .filter(s -> !s.isEmpty());
+        if (raw.isEmpty()) {
+            return DEFAULT_EXPIRE;
+        }
+        try {
+            return Integer.parseInt(raw.get());
+        } catch (NumberFormatException e) {
+            log.warn("sys_config.{} 的值「{}」不是整数，回退默认 {} 分钟；请在管理端重新保存支付配置",
+                    ConfigKeys.PAY_EXPIRE_MINUTES, raw.get(), DEFAULT_EXPIRE);
+            return DEFAULT_EXPIRE;
+        }
     }
 
     /** 写操作角色闸门：非 ADMIN 一律 403 */

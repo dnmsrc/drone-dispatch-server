@@ -9,9 +9,11 @@
 
 ## 当前状态
 
-**技术栈**：Java 21（Microsoft OpenJDK）+ Maven 3.9.11 + Spring Boot + MySQL 8.4.10。
+**技术栈**：Java 21（Microsoft OpenJDK）+ Maven 3.9.11 + Spring Boot 4.1.2 + MySQL 8.4.10。
 
-阶段 0（链路跑通）与阶段 2（最小骨架）已完成，当前处于**阶段 1 · 数据模型**：17 张表的 DDL 已在本地 MySQL 库 `drone_dispatch` 执行建表，完整建表脚本见仓库内 `db/schema.sql`（内部路线图与 ER 图等设计文档不随仓库公开）。
+已完成基础链路与最小骨架，并交付 **6 个业务域接口**：登录鉴权、场地、档期、计价、支付、字典。17 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录）。订单 / 合同 / 退款 / 咨询 / 媒体库 / H5 端尚未接入（内部路线图、ER 图与测试报告不随仓库公开）。
+
+安全基线（2026-11 先行测试后整改）：仓库内置的 JWT 默认密钥仅限本地开发，`prod` / `production` profile 下仍用默认值会**拒绝启动**；令牌每个请求按 id 查库校验账号存在、启用状态与角色；登录失败按「账号 + IP」限流（默认 5 次 / 5 分钟，可在 `application.yml` 的 `app.security` 下调整，`login-max-failures: 0` 关闭）。
 
 ## 本地运行
 
@@ -25,13 +27,17 @@ mvn -DskipTests compile      # 仅编译验证
 
 ## 已实现接口
 
-| 方法 | 路径 | 说明 | 鉴权 |
-|---|---|---|---|
-| GET | `/api/health` | 健康检查，真实查库返回 db 连接状态 | 否 |
-| GET | `/api/demo/error` | 全局异常处理演示入口 | 否 |
-| POST | `/api/auth/login` | 管理员账号密码登录，校验后签发 JWT | 否 |
-| GET | `/api/auth/me` | 凭 token 取当前登录用户信息 | 是 |
-| GET | `/api/venues` | 查询启用且未软删的预设场地列表 | 是 |
+| 域 | 代表端点 | 鉴权 |
+|---|---|---|
+| 运维 | `GET /api/health`、`GET /api/demo/error` | 否 |
+| 鉴权 | `POST /api/auth/login`、`GET /api/auth/me` | login 匿名；/me 需 token |
+| 场地 | `GET/POST /api/venues`、`GET/PUT/DELETE /api/venues/{id}` | 是 |
+| 档期 | `GET/PUT /api/schedule/global`、`GET /api/schedule/month`、`GET /api/schedule/days/{date}`、`PUT /api/schedule/days/{date}/slots` / `closed` / `note`、`GET /api/schedule/public` | 管理端需 token；`/public` 匿名只读 |
+| 计价 | `GET /api/pricing/groups`、`PUT /api/pricing/groups/{group}`、`PUT /api/pricing/rules/{id}`、`GET/PUT /api/pricing/custom`，匿名只读 `GET /api/pricing/public` / `group-status` / `refund-rules` | 写仅 ADMIN；只读登录或匿名 |
+| 支付 | `GET/PUT /api/payment-config` | 是（写 ADMIN） |
+| 字典 | `/api/dict/types`、`/api/dict/{dictCode}/items` 等 8 个端点 | 是（写 ADMIN） |
+
+统一口径：所有响应为 `{ code, message, data }` 信封；业务 / 校验错误走 HTTP 200 + `body.code`，协议与路由级错误（未认证 401、路径不存在 404、方法不支持 405、内容类型不支持 415）返回真实 HTTP 状态。入参长度与领域语义校验都在 Service 层（`common/InputLimits` + 各域校验），不依赖前端控件限制。
 
 代码按 `controller / service / repository / entity / dto / common / config / security` 分层：统一返回体 `Result`、全局异常处理（`GlobalExceptionHandler` + `BizException`/`UnauthorizedException`）、JWT 拦截器与登录上下文（`JwtAuthInterceptor` / `LoginUserHolder`）、CORS 白名单、首次启动默认管理员初始化（`DataInitializer`，仅 `admin_users` 为空时执行一次）。持久层当前用 `JdbcTemplate` 直写 SQL，后续可平滑替换为 MyBatis/JPA 而不动 service 层。
 
