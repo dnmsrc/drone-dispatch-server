@@ -20,6 +20,12 @@ public class SecurityProperties {
     /** 初始管理员初始密码（入库前会做 BCrypt 哈希，绝不存明文）。 */
     private String initAdminPassword = "admin123";
 
+    /** 登录失败限流：同一「账号 + IP」在窗口内允许的最大失败次数，<= 0 表示关闭限流。 */
+    private int loginMaxFailures = 5;
+
+    /** 登录失败限流窗口（分钟）。 */
+    private long loginWindowMinutes = 5;
+
     public boolean isInitAdminEnabled() {
         return initAdminEnabled;
     }
@@ -42,5 +48,21 @@ public class SecurityProperties {
 
     public void setInitAdminPassword(String initAdminPassword) {
         this.initAdminPassword = initAdminPassword;
+    }
+
+    public int getLoginMaxFailures() {
+        return loginMaxFailures;
+    }
+
+    public void setLoginMaxFailures(int loginMaxFailures) {
+        this.loginMaxFailures = loginMaxFailures;
+    }
+
+    public long getLoginWindowMinutes() {
+        return loginWindowMinutes;
+    }
+
+    public void setLoginWindowMinutes(long loginWindowMinutes) {
+        this.loginWindowMinutes = loginWindowMinutes;
     }
 }

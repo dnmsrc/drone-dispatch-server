@@ -60,3 +60,6 @@ app:
     init-admin-enabled: true
     init-admin-username: admin
     init-admin-password: admin123
+    # 登录失败限流：同一「账号 + IP」在窗口内失败达到上限后锁定，0 表示关闭（测试报告 BE-09）
+    login-max-failures: 5
+    login-window-minutes: 5
