@@ -7,6 +7,7 @@ import com.skyshow.dispatch.dto.schedule.DayNoteRequest;
 import com.skyshow.dispatch.dto.schedule.DaySlotsRequest;
 import com.skyshow.dispatch.dto.schedule.GlobalScheduleUpdateRequest;
 import com.skyshow.dispatch.dto.schedule.GlobalScheduleVO;
+import com.skyshow.dispatch.dto.schedule.PublicScheduleMonthVO;
 import com.skyshow.dispatch.dto.schedule.ScheduleCellVO;
 import com.skyshow.dispatch.dto.schedule.ScheduleMonthVO;
 import com.skyshow.dispatch.dto.schedule.SaveSlotsResult;
@@ -102,8 +103,8 @@ public class ScheduleController {
 
     /** ⑧ H5 拉取区间档期（from/to 为 YYYY-MM-DD），只暴露派生后的可预约信息，限今天起 + 预约窗口内 */
     @GetMapping("/public")
-    public Result<ScheduleMonthVO> publicMonth(@RequestParam String from,
-                                               @RequestParam String to) {
+    public Result<PublicScheduleMonthVO> publicMonth(@RequestParam String from,
+                                                     @RequestParam String to) {
         return Result.success(scheduleService.getPublicMonth(
                 ScheduleService.parseDate(from), ScheduleService.parseDate(to)));
     }

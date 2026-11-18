@@ -13,6 +13,8 @@ import com.skyshow.dispatch.dto.schedule.DayNoteRequest;
 import com.skyshow.dispatch.dto.schedule.DaySlotsRequest;
 import com.skyshow.dispatch.dto.schedule.GlobalScheduleUpdateRequest;
 import com.skyshow.dispatch.dto.schedule.GlobalScheduleVO;
+import com.skyshow.dispatch.dto.schedule.PublicScheduleDayVO;
+import com.skyshow.dispatch.dto.schedule.PublicScheduleMonthVO;
 import com.skyshow.dispatch.dto.schedule.ScheduleCellVO;
 import com.skyshow.dispatch.dto.schedule.ScheduleMonthVO;
 import com.skyshow.dispatch.dto.schedule.SaveSlotsResult;
@@ -123,8 +125,11 @@ public class ScheduleService {
     /**
      * H5 匿名只读区间：只允许今天起、预约窗口内的档期。
      * 防止匿名调用方拉超长区间（@public 无鉴权，不限区间等于公开的数据库放大器）。
+     *
+     * <p>返回独立的公开 VO：内部备注（note）、分时段已订明细（bookedSlots）、配置态
+     * （slotsOverridden）一律不外露（测试报告 BE-11），只给「能不能约」所需字段。
      */
-    public ScheduleMonthVO getPublicMonth(LocalDate from, LocalDate to) {
+    public PublicScheduleMonthVO getPublicMonth(LocalDate from, LocalDate to) {
         validateRange(from, to);
         LocalDate today = LocalDate.now();
         int window = readBookingWindow();
@@ -134,7 +139,20 @@ public class ScheduleService {
         if (to.isAfter(today.plusDays(window))) {
             throw new BizException(400, "只能查询未来 " + window + " 天内的档期");
         }
-        return getMonth(from, to);
+        ScheduleMonthVO adminView = getMonth(from, to);
+        List<PublicScheduleDayVO> days = adminView.days().stream()
+                .map(this::toPublicDay)
+                .toList();
+        return new PublicScheduleMonthVO(days, adminView.defaultSlots(), adminView.bookingWindowDays());
+    }
+
+    /** 管理端单日视图 → H5 公开单日视图：只保留日期、是否休整、时段、可约时段、名额、当日已订总数 */
+    private PublicScheduleDayVO toPublicDay(ScheduleCellVO cell) {
+        Map<String, Integer> bookedSlots = cell.bookedSlots();
+        int booked = bookedSlots == null ? 0
+                : bookedSlots.values().stream().mapToInt(Integer::intValue).sum();
+        return new PublicScheduleDayVO(
+                cell.date(), cell.closed(), cell.slots(), cell.openSlots(), cell.limit(), booked);
     }
 
     /** 单日视图（H5 下单选时段用），含 openSlots */
