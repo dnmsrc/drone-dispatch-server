@@ -9,6 +9,8 @@ import com.skyshow.dispatch.security.LoginUser;
 import com.skyshow.dispatch.security.LoginUserHolder;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+
 /**
  * 支付配置服务：本期只管「支付时限」一个标量。
  *
@@ -36,17 +38,30 @@ public class PaymentConfigService {
         return new PaymentConfigVO(readExpire());
     }
 
-    /** 保存支付时限，仅 ADMIN；范围 1-120 */
+    /** 保存支付时限，仅 ADMIN；必须是 1-120 的整数分钟 */
     public void updateConfig(PaymentConfigUpdateRequest request) {
         requireAdmin();
         if (request == null || request.payExpireMinutes() == null) {
             throw new BizException(400, "支付时限不能为空");
         }
-        int minutes = request.payExpireMinutes();
-        if (minutes < MIN_EXPIRE || minutes > MAX_EXPIRE) {
-            throw new BizException(400, "支付时限需在 1-120 分钟之间");
-        }
+        int minutes = requireWholeMinutes(request.payExpireMinutes());
         configRepository.upsertValue(ConfigKeys.PAY_EXPIRE_MINUTES, String.valueOf(minutes));
+    }
+
+    /**
+     * 校验支付时限是整数分钟且落在 1-120：DTO 用 BigDecimal 接原值，
+     * 让 1.5 这类小数返回 400，而不是被 Jackson 截断成 1 后「保存成功、值与输入不一致」。
+     */
+    private int requireWholeMinutes(BigDecimal raw) {
+        BigDecimal value = raw.stripTrailingZeros();
+        if (value.scale() > 0) {
+            throw new BizException(400, "支付时限需为整数分钟（当前 " + raw.toPlainString() + "）");
+        }
+        if (value.compareTo(BigDecimal.valueOf(MIN_EXPIRE)) < 0
+                || value.compareTo(BigDecimal.valueOf(MAX_EXPIRE)) > 0) {
+            throw new BizException(400, "支付时限需在 " + MIN_EXPIRE + "-" + MAX_EXPIRE + " 分钟之间");
+        }
+        return value.intValueExact();
     }
 
     /** 供订单等其它服务读取当前支付时限（造单计算 expire_at 用），不暴露给 Controller 之外的写能力 */

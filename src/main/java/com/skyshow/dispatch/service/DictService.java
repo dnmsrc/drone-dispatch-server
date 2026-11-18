@@ -150,9 +150,9 @@ public class DictService {
     /** 修改字典项（含启停，开关仅传 status 也走这里），仅 ADMIN */
     public void updateItem(String dictCode, Long id, DictItemSaveRequest request) {
         requireAdmin();
-        requireType(dictCode);
-        SysDictItem item = itemRepository.findById(id)
-                .orElseThrow(() -> new BizException(404, "字典项不存在"));
+        SysDict dict = requireType(dictCode);
+        // 归属校验：必须拿路径上的 dictCode 找项，否则可借 A 类型的路径改 B 类型的字典项
+        SysDictItem item = requireItemOfType(dict.getDictCode(), id);
         if (request == null) {
             throw new BizException(400, "请求体不能为空");
         }
@@ -176,10 +176,25 @@ public class DictService {
     /** 物理删除单个字典项（内置类型的字典项同样允许，对齐原型），仅 ADMIN */
     public void deleteItem(String dictCode, Long id) {
         requireAdmin();
-        requireType(dictCode);
+        SysDict dict = requireType(dictCode);
+        SysDictItem item = requireItemOfType(dict.getDictCode(), id);
+        itemRepository.deleteById(item.getId());
+    }
+
+    /**
+     * 字典项必须存在，且归属路径上的 dictCode。
+     *
+     * <p>此前 updateItem / deleteItem 只 requireType(dictCode) 再按 id 取项，没比对归属：
+     * {@code PUT /api/dict/<别的类型>/items/26} 能改到 order_status 的项（测试报告 BE-10）。
+     * 归属不符按 404 处理（对调用方而言「这个类型下没有这个项」），不泄露其他类型的数据存在性。
+     */
+    private SysDictItem requireItemOfType(String dictCode, Long id) {
         SysDictItem item = itemRepository.findById(id)
                 .orElseThrow(() -> new BizException(404, "字典项不存在"));
-        itemRepository.deleteById(item.getId());
+        if (!dictCode.equals(item.getDictCode())) {
+            throw new BizException(404, "字典项不存在");
+        }
+        return item;
     }
 
     /* ═══════════════════ 私有校验/转换 ═══════════════════ */
