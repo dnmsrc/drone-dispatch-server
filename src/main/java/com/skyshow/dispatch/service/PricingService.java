@@ -17,6 +17,8 @@ import com.skyshow.dispatch.repository.PricingRuleRepository;
 import com.skyshow.dispatch.repository.SysConfigRepository;
 import com.skyshow.dispatch.security.LoginUser;
 import com.skyshow.dispatch.security.LoginUserHolder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,7 +39,12 @@ import java.util.Set;
 @Service
 public class PricingService {
 
+    private static final Logger log = LoggerFactory.getLogger(PricingService.class);
+
     private static final String ROLE_ADMIN = "ADMIN";
+
+    /** 预设图案组：0 元可选项，写入时值统一归 0，不参与计价 */
+    private static final String GROUP_PATTERN = "pattern";
 
     /** 合法计价分组白名单（refund 即原字典 refund_rule） */
     private static final Set<String> GROUPS = Set.of("tier", "duration", "addon", "pattern", "refund");
@@ -146,11 +153,13 @@ public class PricingService {
             if (!seenKeys.add(key)) {
                 throw new BizException(400, "组内键「" + key + "」重复");
             }
+            // 按分组校验业务语义（架次数/分钟数必须正整数、退款比例 0-1 等）。
+            // 只靠管理端控件限制挡不住脚本直调：一个非法 key 就能让 H5 公开计价接口整页 500。
             PricingRule rule = new PricingRule();
             rule.setGroupCode(group);
             rule.setItemKey(key);
             rule.setItemLabel(label);
-            rule.setItemValue(normalizeValue(item.itemValue()));
+            rule.setItemValue(normalizedValueOf(group, key, item.itemValue()));
             rule.setExtra(trimToEmpty(item.extra()));
             rule.setSort(sort++);
             rule.setStatus(normalizeStatus(item.status()));
@@ -208,6 +217,9 @@ public class PricingService {
         if (request.status() != null) {
             rule.setStatus(normalizeStatus(request.status()));
         }
+        // 一次请求可能只改一个字段，但校验必须按「改完后的最终状态」做：
+        // 先改 value 再改 key 的两次请求各自合法、合起来可能仍是脏数据。
+        rule.setItemValue(normalizedValueOf(rule.getGroupCode(), rule.getItemKey(), rule.getItemValue()));
         ruleRepository.update(rule);
     }
 
@@ -252,25 +264,29 @@ public class PricingService {
         List<PricingRule> patterns = enabledRulesIfGroupOn("pattern");
 
         return new PricingPublicVO(
-                tiers.stream().map(r -> new PricingPublicVO.Tier(
-                        parseIntKey(r.getItemKey()), r.getItemValue(), trimToEmpty(r.getExtra()))).toList(),
-                durations.stream().map(r -> new PricingPublicVO.Duration(
-                        parseIntKey(r.getItemKey()), r.getItemValue(), r.getItemLabel())).toList(),
+                toPublicTiers(tiers),
+                toPublicDurations(durations),
                 fees.customTextPrice(),
                 fees.customLogoPrice(),
-                addons.stream().map(r -> new PricingPublicVO.Addon(
-                        r.getItemKey(), r.getItemLabel(), r.getItemValue())).toList(),
-                patterns.stream().map(r -> new PricingPublicVO.Pattern(
-                        r.getItemKey(), r.getItemLabel())).toList(),
+                toPublicAddons(addons),
+                toPublicPatterns(patterns),
                 readInt(ConfigKeys.PAY_EXPIRE_MINUTES, DEFAULT_PAY_EXPIRE));
     }
 
     /** 退款阶梯只读视图：refund 组总闸开启时才取启用项，按 minHours 降序；关组返回空数组 */
     public List<RefundRuleVO> getRefundRules() {
-        return enabledRulesIfGroupOn("refund").stream()
-                .map(r -> new RefundRuleVO(parseIntKey(r.getItemKey()), r.getItemValue(), r.getItemLabel()))
-                .sorted((a, b) -> Integer.compare(b.minHours(), a.minHours()))
-                .toList();
+        List<RefundRuleVO> list = new ArrayList<>();
+        for (PricingRule rule : enabledRulesIfGroupOn("refund")) {
+            Integer minHours = tryParseIntKey(rule.getItemKey());
+            if (minHours == null || minHours < 0 || !isRatio(rule.getItemValue())) {
+                log.warn("H5 退款阶梯跳过脏行：id={}, key={}, value={}，请在管理端计价页修正",
+                        rule.getId(), rule.getItemKey(), rule.getItemValue());
+                continue;
+            }
+            list.add(new RefundRuleVO(minHours, rule.getItemValue(), rule.getItemLabel()));
+        }
+        list.sort((a, b) -> Integer.compare(b.minHours(), a.minHours()));
+        return list;
     }
 
     /**
@@ -353,12 +369,117 @@ public class PricingService {
                 .orElse(true);
     }
 
-    private Integer parseIntKey(String key) {
+    /**
+     * 写入前按分组校验业务语义，并对 pattern 组把值统一归 0；不合法直接 400。
+     *
+     * <p>规则口径：tier 的 key = 架次数（正整数）、value = 价格（≥0）；duration 的 key = 分钟数
+     * （正整数）、value = 加价（≥0）；refund 的 key = 退款小时下限（≥0 整数）、value = 比例（0-1）；
+     * addon 的 value ≥0（key 是英文标识，不做数字约束）；pattern 是 0 元可选项。
+     */
+    private BigDecimal normalizedValueOf(String group, String key, BigDecimal rawValue) {
+        BigDecimal value = normalizeValue(rawValue);
+        switch (group) {
+            case "tier" -> {
+                Integer drones = tryParseIntKey(key);
+                requireIntKey(drones != null && drones > 0, key, "架次数需为正整数");
+                requireNonNegative(value, "架次价格");
+            }
+            case "duration" -> {
+                Integer minutes = tryParseIntKey(key);
+                requireIntKey(minutes != null && minutes > 0, key, "表演时长（分钟）需为正整数");
+                requireNonNegative(value, "时长加价");
+            }
+            case "refund" -> {
+                Integer hours = tryParseIntKey(key);
+                requireIntKey(hours != null && hours >= 0, key, "退款小时下限需为不小于 0 的整数");
+                if (!isRatio(value)) {
+                    throw new BizException(400, "退款比例需在 0-1 之间（当前「" + value.toPlainString() + "」）");
+                }
+            }
+            case "addon" -> requireNonNegative(value, "附加服务价格");
+            case GROUP_PATTERN -> value = BigDecimal.ZERO;
+            default -> throw new BizException(400, "非法的计价分组：" + group);
+        }
+        return value;
+    }
+
+    private void requireIntKey(boolean valid, String key, String message) {
+        if (!valid) {
+            throw new BizException(400, message + "（当前「" + trim(key) + "」）");
+        }
+    }
+
+    private void requireNonNegative(BigDecimal value, String field) {
+        if (value.signum() < 0) {
+            throw new BizException(400, field + "不能为负数（当前「" + value.toPlainString() + "」）");
+        }
+    }
+
+    /** 退款比例必须在 [0,1]：>1 等于允许退 200%，属于资金口径错误 */
+    private boolean isRatio(BigDecimal value) {
+        return value != null && value.signum() >= 0 && value.compareTo(BigDecimal.ONE) <= 0;
+    }
+
+    /** 宽松解析组内整数键：脏数据返回 null，由调用方决定跳过并告警（公开视图不能让整页 500） */
+    private Integer tryParseIntKey(String key) {
+        if (key == null || key.isBlank()) {
+            return null;
+        }
         try {
             return Integer.valueOf(key.trim());
         } catch (NumberFormatException e) {
-            throw new BizException(500, "计价规则键「" + key + "」应为整数");
+            return null;
         }
+    }
+
+    /* ── H5 公开视图装配：脏行跳过 + WARN，不用 500 打死整个用户端计价页 ── */
+
+    private List<PricingPublicVO.Tier> toPublicTiers(List<PricingRule> rules) {
+        List<PricingPublicVO.Tier> list = new ArrayList<>();
+        for (PricingRule rule : rules) {
+            Integer drones = tryParseIntKey(rule.getItemKey());
+            if (drones == null || drones <= 0 || rule.getItemValue() == null || rule.getItemValue().signum() < 0) {
+                log.warn("H5 计价视图跳过脏行（tier）：id={}, key={}, value={}，请在管理端计价页修正",
+                        rule.getId(), rule.getItemKey(), rule.getItemValue());
+                continue;
+            }
+            list.add(new PricingPublicVO.Tier(drones, rule.getItemValue(), trimToEmpty(rule.getExtra())));
+        }
+        return list;
+    }
+
+    private List<PricingPublicVO.Duration> toPublicDurations(List<PricingRule> rules) {
+        List<PricingPublicVO.Duration> list = new ArrayList<>();
+        for (PricingRule rule : rules) {
+            Integer minutes = tryParseIntKey(rule.getItemKey());
+            if (minutes == null || minutes <= 0
+                    || rule.getItemValue() == null || rule.getItemValue().signum() < 0) {
+                log.warn("H5 计价视图跳过脏行（duration）：id={}, key={}, value={}，请在管理端计价页修正",
+                        rule.getId(), rule.getItemKey(), rule.getItemValue());
+                continue;
+            }
+            list.add(new PricingPublicVO.Duration(minutes, rule.getItemValue(), rule.getItemLabel()));
+        }
+        return list;
+    }
+
+    private List<PricingPublicVO.Addon> toPublicAddons(List<PricingRule> rules) {
+        List<PricingPublicVO.Addon> list = new ArrayList<>();
+        for (PricingRule rule : rules) {
+            if (rule.getItemValue() == null || rule.getItemValue().signum() < 0) {
+                log.warn("H5 计价视图跳过脏行（addon）：id={}, key={}, value={}，请在管理端计价页修正",
+                        rule.getId(), rule.getItemKey(), rule.getItemValue());
+                continue;
+            }
+            list.add(new PricingPublicVO.Addon(rule.getItemKey(), rule.getItemLabel(), rule.getItemValue()));
+        }
+        return list;
+    }
+
+    private List<PricingPublicVO.Pattern> toPublicPatterns(List<PricingRule> rules) {
+        return rules.stream()
+                .map(rule -> new PricingPublicVO.Pattern(rule.getItemKey(), rule.getItemLabel()))
+                .toList();
     }
 
     private List<PricingRuleVO> toVOList(List<PricingRule> rules) {
