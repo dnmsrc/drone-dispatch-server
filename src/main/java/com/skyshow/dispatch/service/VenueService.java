@@ -1,6 +1,7 @@
 package com.skyshow.dispatch.service;
 
 import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.dto.venue.VenueCreateRequest;
 import com.skyshow.dispatch.dto.venue.VenueUpdateRequest;
 import com.skyshow.dispatch.entity.Venue;
@@ -26,16 +27,16 @@ public class VenueService {
 
     /** 新增场地：校验入参 → DTO 转实体 → 交给 Repository 落库 */
     public void createVenue(VenueCreateRequest request) {
-        // 1. 业务校验：仅场地名称必填；地址为选填，经纬度由前端地图选点保证
-        if (request.name() == null || request.name().isBlank()) {
-            throw new BizException(400, "场地名称不能为空");
-        }
+        // 1. 业务校验：名称必填（≤100 字）、地址选填（≤200 字）——长度对齐 DB 列宽，
+        //    否则超长输入会先撞 MySQL 的 Data too long 再兜成 500；
+        //    经纬度由前端地图选点保证（范围校验见 validateCoordinates）
+        String name = InputLimits.require(request.name(), InputLimits.VENUE_NAME, "场地名称");
+        String address = InputLimits.optional(request.address(), InputLimits.VENUE_ADDRESS, "详细地址");
 
         // 2. DTO（4 格申请表）→ Venue 实体（10 格档案）
         Venue venue = new Venue();
-        venue.setName(request.name());
-        // address 选填：归一化规则抽在 normalizeAddress，新增/修改共用，避免两处不一致
-        venue.setAddress(normalizeAddress(request.address()));
+        venue.setName(name);
+        venue.setAddress(address);
         venue.setLng(request.lng());
         venue.setLat(request.lat());
         // enabled 随新增表单的开关提交；不传时兜底为启用（对齐前端开关默认打开）
@@ -58,18 +59,17 @@ public class VenueService {
         Venue venue = venueRepository.findById(id)
                 .orElseThrow(() -> new BizException(404, "场地不存在或已删除"));
 
-        // 2. 业务校验，规则与新增保持一致
-        if (request.name() == null || request.name().isBlank()) {
-            throw new BizException(400, "场地名称不能为空");
-        }
+        // 2. 业务校验，规则与新增保持一致（长度对齐 DB 列宽）
+        String name = InputLimits.require(request.name(), InputLimits.VENUE_NAME, "场地名称");
+        String address = InputLimits.optional(request.address(), InputLimits.VENUE_ADDRESS, "详细地址");
         // 编辑表单的启用开关必传：缺失即视为非法请求，避免把启用态静默置空
         if (request.enabled() == null) {
             throw new BizException(400, "启用状态不能为空");
         }
 
         // 3. 在查出来的实体上改字段；id、时间戳等保持原值不动，enabled 随表单开关更新
-        venue.setName(request.name());
-        venue.setAddress(normalizeAddress(request.address()));
+        venue.setName(name);
+        venue.setAddress(address);
         venue.setLng(request.lng());
         venue.setLat(request.lat());
         venue.setEnabled(toEnabledFlag(request.enabled()));
@@ -83,11 +83,6 @@ public class VenueService {
         venueRepository.findById(id)
                 .orElseThrow(() -> new BizException(404, "场地不存在或已删除"));
         venueRepository.softDeleteById(id);
-    }
-
-    /** 地址选填：null 或纯空白统一归一空串（address 列为 NOT NULL，空串表达「未填写」） */
-    private String normalizeAddress(String address) {
-        return address == null || address.isBlank() ? "" : address.trim();
     }
 
     /** 前端布尔开关 → 数据库 TINYINT 启用标记：true=1 启用 / false=0 停用，转换规则全类收口于此 */

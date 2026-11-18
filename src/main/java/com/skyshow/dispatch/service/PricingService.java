@@ -2,6 +2,7 @@ package com.skyshow.dispatch.service;
 
 import com.skyshow.dispatch.common.BizException;
 import com.skyshow.dispatch.common.ConfigKeys;
+import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.dto.pricing.CustomFeeRequest;
 import com.skyshow.dispatch.dto.pricing.CustomFeeVO;
 import com.skyshow.dispatch.dto.pricing.GroupStatusVO;
@@ -145,11 +146,8 @@ public class PricingService {
         Set<String> seenKeys = new HashSet<>();
         int sort = 1;
         for (PricingGroupSaveRequest.Item item : request.items()) {
-            String key = trim(item.itemKey());
-            String label = trim(item.itemLabel());
-            if (key.isEmpty() || label.isEmpty()) {
-                throw new BizException(400, "每项的键与文案均不能为空");
-            }
+            String key = InputLimits.require(item.itemKey(), InputLimits.PRICING_ITEM_KEY, "计价键");
+            String label = InputLimits.require(item.itemLabel(), InputLimits.PRICING_ITEM_LABEL, "计价文案");
             if (!seenKeys.add(key)) {
                 throw new BizException(400, "组内键「" + key + "」重复");
             }
@@ -160,7 +158,7 @@ public class PricingService {
             rule.setItemKey(key);
             rule.setItemLabel(label);
             rule.setItemValue(normalizedValueOf(group, key, item.itemValue()));
-            rule.setExtra(trimToEmpty(item.extra()));
+            rule.setExtra(InputLimits.optional(item.extra(), InputLimits.EXTRA, "附加说明"));
             rule.setSort(sort++);
             rule.setStatus(normalizeStatus(item.status()));
             toSave.add(rule);
@@ -185,10 +183,7 @@ public class PricingService {
         }
 
         if (request.itemKey() != null) {
-            String key = trim(request.itemKey());
-            if (key.isEmpty()) {
-                throw new BizException(400, "键不能为空");
-            }
+            String key = InputLimits.require(request.itemKey(), InputLimits.PRICING_ITEM_KEY, "计价键");
             if (!key.equals(rule.getItemKey())
                     && ruleRepository.existsKey(rule.getGroupCode(), key, id)) {
                 throw new BizException(400, "键「" + key + "」在该分组已存在");
@@ -196,17 +191,14 @@ public class PricingService {
             rule.setItemKey(key);
         }
         if (request.itemLabel() != null) {
-            String label = trim(request.itemLabel());
-            if (label.isEmpty()) {
-                throw new BizException(400, "文案不能为空");
-            }
-            rule.setItemLabel(label);
+            rule.setItemLabel(InputLimits.require(
+                    request.itemLabel(), InputLimits.PRICING_ITEM_LABEL, "计价文案"));
         }
         if (request.itemValue() != null) {
             rule.setItemValue(normalizeValue(request.itemValue()));
         }
         if (request.extra() != null) {
-            rule.setExtra(trimToEmpty(request.extra()));
+            rule.setExtra(InputLimits.optional(request.extra(), InputLimits.EXTRA, "附加说明"));
         }
         if (request.sort() != null) {
             if (request.sort() < 0) {

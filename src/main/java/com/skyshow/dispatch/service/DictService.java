@@ -1,6 +1,7 @@
 package com.skyshow.dispatch.service;
 
 import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.dto.dict.DictItemSaveRequest;
 import com.skyshow.dispatch.dto.dict.DictItemVO;
 import com.skyshow.dispatch.dto.dict.DictTypeCreateRequest;
@@ -68,7 +69,7 @@ public class DictService {
         SysDict dict = new SysDict();
         dict.setDictCode(code);
         dict.setDictName(name);
-        dict.setRemark(trimToEmpty(request.remark()));
+        dict.setRemark(InputLimits.optional(request.remark(), InputLimits.DICT_REMARK, "备注"));
         // 排序缺省 = 当前最大排序号 + 1，保证新类型按新增顺序排到末尾；显式传入则校验后采用
         dict.setSort(request.sort() != null ? requireSort(request.sort()) : dictRepository.findMaxSort() + 1);
         // 新建恒为自定义类型，system_flag 在 Repository 写死为 0
@@ -85,7 +86,8 @@ public class DictService {
         String name = requireName(request.dictName());
         // sort 为空则保持原值；显式传入则校验后更新（dict_code 仍不可改）
         Integer sort = request.sort() != null ? requireSort(request.sort()) : dict.getSort();
-        dictRepository.update(dict.getDictCode(), name, trimToEmpty(request.remark()), sort);
+        dictRepository.update(dict.getDictCode(), name,
+                InputLimits.optional(request.remark(), InputLimits.DICT_REMARK, "备注"), sort);
     }
 
     /** 物理删除整组：内置类型拒绝；非内置同事务先清字典项再删类型，仅 ADMIN */
@@ -138,7 +140,7 @@ public class DictService {
         item.setItemKey(key);
         item.setItemLabel(label);
         item.setItemValue(normalizeValue(request.itemValue()));
-        item.setExtra(trimToEmpty(request.extra()));
+        item.setExtra(InputLimits.optional(request.extra(), InputLimits.EXTRA, "附加说明"));
         // 排序缺省 = 当前项数 + 1
         item.setSort(request.sort() != null ? request.sort() : itemRepository.countByDictCode(dict.getDictCode()) + 1);
         item.setStatus(normalizeStatus(request.status()));
@@ -165,7 +167,7 @@ public class DictService {
         item.setItemKey(key);
         item.setItemLabel(label);
         item.setItemValue(normalizeValue(request.itemValue()));
-        item.setExtra(trimToEmpty(request.extra()));
+        item.setExtra(InputLimits.optional(request.extra(), InputLimits.EXTRA, "附加说明"));
         item.setSort(request.sort() != null ? request.sort() : item.getSort());
         item.setStatus(normalizeStatus(request.status()));
         itemRepository.update(item);
@@ -199,28 +201,19 @@ public class DictService {
                 .orElseThrow(() -> new BizException(404, "字典类型不存在"));
     }
 
+    /** 类型名：必填且 ≤32 字（sys_dict.dict_name VARCHAR(32)） */
     private String requireName(String name) {
-        String n = trim(name);
-        if (n.isEmpty()) {
-            throw new BizException(400, "请填写类型名称");
-        }
-        return n;
+        return InputLimits.require(name, InputLimits.DICT_NAME, "类型名称");
     }
 
+    /** 字典项键：必填且 ≤32 字（sys_dict_item.item_key VARCHAR(32)） */
     private String requireKey(String key) {
-        String k = trim(key);
-        if (k.isEmpty()) {
-            throw new BizException(400, "请填写键");
-        }
-        return k;
+        return InputLimits.require(key, InputLimits.DICT_ITEM_KEY, "键");
     }
 
+    /** 字典项文案：必填且 ≤64 字（sys_dict_item.item_label VARCHAR(64)） */
     private String requireLabel(String label) {
-        String l = trim(label);
-        if (l.isEmpty()) {
-            throw new BizException(400, "请填写标签");
-        }
-        return l;
+        return InputLimits.require(label, InputLimits.DICT_ITEM_LABEL, "标签");
     }
 
     /** 数值缺省归 0，绝不落 null（与种子口径一致，前端也按 number 使用） */

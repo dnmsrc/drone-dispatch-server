@@ -1,0 +1,72 @@
+package com.skyshow.dispatch.common;
+
+/**
+ * 请求字段长度上限：统一对齐数据库列宽（VARCHAR），把「绕过前端 maxlength 直调接口」的超长输入
+ * 挡在 400，而不是让 MySQL 抛 Data too long 后兜底成 500「系统繁忙」。
+ *
+ * <p>口径：按字符数比较（utf8mb4 下 VARCHAR(n) 计字符），先去首尾空白。前端控件上的长度限制
+ * 只是体验兜底，服务端校验才是数据边界。
+ */
+public final class InputLimits {
+
+    private InputLimits() {
+    }
+
+    /* ── venues ── */
+    /** 场地名称：venues.name VARCHAR(100) */
+    public static final int VENUE_NAME = 100;
+    /** 详细地址：venues.address VARCHAR(200) */
+    public static final int VENUE_ADDRESS = 200;
+
+    /* ── schedule_days ── */
+    /** 单日说明：schedule_days.note VARCHAR(100) */
+    public static final int SCHEDULE_NOTE = 100;
+
+    /* ── sys_dict / sys_dict_item ── */
+    /** sys_dict.dict_name VARCHAR(32) */
+    public static final int DICT_NAME = 32;
+    /** sys_dict.remark VARCHAR(255) */
+    public static final int DICT_REMARK = 255;
+    /** sys_dict_item.item_key VARCHAR(32) */
+    public static final int DICT_ITEM_KEY = 32;
+    /** sys_dict_item.item_label VARCHAR(64) */
+    public static final int DICT_ITEM_LABEL = 64;
+
+    /* ── pricing_rule ── */
+    /** pricing_rule.item_key VARCHAR(32) */
+    public static final int PRICING_ITEM_KEY = 32;
+    /** pricing_rule.item_label VARCHAR(64) */
+    public static final int PRICING_ITEM_LABEL = 64;
+
+    /** pricing_rule.extra / sys_dict_item.extra 同为 VARCHAR(255) */
+    public static final int EXTRA = 255;
+
+    /**
+     * 必填字段：去空白后不能为空且不超过 {@code max} 字符，否则 400。
+     *
+     * @return 去空白后的值（可直接落库）
+     */
+    public static String require(String value, int max, String field) {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty()) {
+            throw new BizException(400, "请填写" + field);
+        }
+        if (v.length() > max) {
+            throw new BizException(400, field + "不能超过 " + max + " 个字符（当前 " + v.length() + " 个）");
+        }
+        return v;
+    }
+
+    /**
+     * 选填字段：null / 空白统一归一空串，超长 400。
+     *
+     * @return 去空白后的值（可直接落库，空串表达「未填写」）
+     */
+    public static String optional(String value, int max, String field) {
+        String v = value == null ? "" : value.trim();
+        if (v.length() > max) {
+            throw new BizException(400, field + "不能超过 " + max + " 个字符（当前 " + v.length() + " 个）");
+        }
+        return v;
+    }
+}

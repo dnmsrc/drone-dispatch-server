@@ -6,6 +6,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import com.skyshow.dispatch.common.BizException;
 import com.skyshow.dispatch.common.ConfigKeys;
+import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.common.SlotRules;
 import com.skyshow.dispatch.dto.schedule.DayClosedRequest;
 import com.skyshow.dispatch.dto.schedule.DayNoteRequest;
@@ -158,7 +159,10 @@ public class ScheduleService {
         }
         ScheduleDay existing = dayRepository.findByDate(date).orElseGet(() -> newDay(date));
         Map<String, Integer> booked = bookedCounts(date);
-        String note = trimToEmpty(request.note(), existing.getNote());
+        // 说明长度对齐 schedule_days.note VARCHAR(100)：超长此前会撞 MySQL 变 500
+        String note = request.note() != null
+                ? InputLimits.optional(request.note(), InputLimits.SCHEDULE_NOTE, "单日说明")
+                : trimToEmpty(existing.getNote(), "");
 
         if (request.slots() == null) {
             return restoreDefaultSlots(date, existing, booked, note);
@@ -234,7 +238,9 @@ public class ScheduleService {
                 throw new BizException(400, "该日已有 " + booked + " 单订单，不能设为休整日");
             }
         }
-        String note = request.note() != null ? request.note().trim() : existing.getNote();
+        String note = request.note() != null
+                ? InputLimits.optional(request.note(), InputLimits.SCHEDULE_NOTE, "单日说明")
+                : trimToEmpty(existing.getNote(), "");
         dayRepository.upsertDay(date, closed, existing.getSlots(), note);
     }
 
@@ -249,7 +255,7 @@ public class ScheduleService {
         if (request == null) {
             throw new BizException(400, "请求体不能为空");
         }
-        String note = request.note() == null ? "" : request.note().trim();
+        String note = InputLimits.optional(request.note(), InputLimits.SCHEDULE_NOTE, "单日说明");
         ScheduleDay existing = dayRepository.findByDate(date).orElse(null);
         if (existing == null) {
             // 从未配置过的日期：只有非空说明才需要建行，否则保持「沿用默认」不建行
