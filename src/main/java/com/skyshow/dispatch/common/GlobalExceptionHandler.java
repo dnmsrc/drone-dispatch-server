@@ -3,6 +3,8 @@ package com.skyshow.dispatch.common;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,7 +14,15 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
- * 全局异常处理：所有 controller 抛出的异常都在这被接住，统一装进 Result 信封
+ * 全局异常处理：所有 controller 抛出的异常都在这被接住，统一装进 Result 信封。
+ *
+ * <p>HTTP 状态口径（与测试报告 BE-06/BE-S9 对齐）：
+ * <ul>
+ *   <li>协议/路由级错误返回真实 HTTP 状态：未认证 401、路径不存在 404、方法不支持 405、
+ *       内容类型不支持 415 —— 网关、监控和标准 HTTP 客户端要看这一层；</li>
+ *   <li>业务/校验类错误沿用 HTTP 200 + body.code（body.code 才是业务结论），
+ *       调用方必须按 body.code 判断。</li>
+ * </ul>
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -40,14 +50,31 @@ public class GlobalExceptionHandler {
         return Result.error(400, "请求参数缺失或格式错误");
     }
 
-    // 路径不存在：返回 404，不再兜成 500「系统繁忙」（否则排障时会误以为服务挂了）
+    // 请求体问题：JSON 截断/非法、Content-Type 下发的结构不对、字段类型不匹配（如 lat:"abc"）
+    // 都属调用方错误。此前落到兜底 500「系统繁忙」，调用方会误以为服务挂了、日志也被无效堆栈污染
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public Result<Void> handleNotReadable(HttpMessageNotReadableException e) {
+        return Result.error(400, "请求体格式错误，请检查 JSON 结构与字段类型");
+    }
+
+    // Content-Type 不支持：协议级错误，HTTP 与 body 都返回 415
+    @ResponseStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public Result<Void> handleMediaType(HttpMediaTypeNotSupportedException e) {
+        return Result.error(415, "不支持的请求内容类型，请使用 application/json");
+    }
+
+    // 路径不存在：HTTP 404 + body 404。提交 c844475 此前只改了 body.code，HTTP 仍是 200，
+    // 网关/监控/标准客户端按 200 处理，契约名不副实（测试报告 BE-06）
+    @ResponseStatus(HttpStatus.NOT_FOUND)
     @ExceptionHandler(NoResourceFoundException.class)
     public Result<Void> handleNotFound(NoResourceFoundException e) {
         return Result.error(404, "接口不存在");
     }
 
-    // 方法不支持：返回 405。该异常在 HandlerMapping 阶段抛出、早于登录拦截器，
+    // 方法不支持：HTTP 405 + body 405。该异常在 HandlerMapping 阶段抛出、早于登录拦截器，
     // 不处理会变成 500，调用方既拿不到 401 也拿不到 405
+    @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public Result<Void> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
         return Result.error(405, "请求方法不支持");
