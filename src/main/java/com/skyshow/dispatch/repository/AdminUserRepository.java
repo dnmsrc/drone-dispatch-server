@@ -51,6 +51,14 @@ public class AdminUserRepository {
         return list.stream().findFirst();
     }
 
+    /** 按主键查账号：JWT 拦截器每个请求用它确认账号仍存在且启用（主键查询，代价可接受）。 */
+    public Optional<AdminUser> findById(Long id) {
+        List<AdminUser> list = jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM admin_users WHERE id = ? LIMIT 1",
+                MAPPER, id);
+        return list.stream().findFirst();
+    }
+
     /** 新建账号（默认启用），返回受影响行数。 */
     public int insert(AdminUser user) {
         return jdbcTemplate.update(

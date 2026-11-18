@@ -10,7 +10,11 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "app.jwt")
 public class JwtProperties {
 
-    /** HS256 签名密钥（至少 32 字节）；生产由环境变量 APP_JWT_SECRET 注入。 */
+    /**
+     * HS256 签名密钥（至少 32 字节）；生产由环境变量 APP_JWT_SECRET 注入。
+     * 仓库内置默认值只允许本地开发：prod / production profile 下仍用默认值会被
+     * {@link JwtSecretGuard} 拒绝启动。
+     */
     private String secret;
 
     /** token 有效期（分钟）。 */

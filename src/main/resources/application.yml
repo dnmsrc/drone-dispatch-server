@@ -42,7 +42,11 @@ app:
   # ── JWT 登录令牌配置（JwtProperties 绑定）──
   jwt:
     # HS256 签名密钥，至少 32 字节。开发默认值仅本地用；
-    # 生产必须用环境变量 APP_JWT_SECRET 覆盖，真实密钥禁止提交进 Git
+    # 生产必须用环境变量 APP_JWT_SECRET 覆盖，真实密钥禁止提交进 Git。
+    # 默认值写在公开仓库里 = 任何人可自签管理员令牌，因此 JwtSecretGuard 会：
+    #   · 密钥为空或不足 32 字节 → 拒绝启动；
+    #   · prod / production profile 下仍用本默认值 → 拒绝启动；
+    #   · 非生产环境用默认值 → 只打 WARN（保留本地零配置）。
     secret: ${APP_JWT_SECRET:dev-only-skyshow-drone-dispatch-jwt-secret-key-0123456789}
     # token 有效期（分钟），默认 12 小时
     expire-minutes: 720

@@ -11,9 +11,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 /**
- * JWT 生成与解析（jjwt 0.12.x，HS256 对称签名）。
+ * JWT 生成与解析（jjwt 0.12.x，显式 HS256 对称签名）。
  *
  * <p>令牌内容：subject=管理员 id，附带 username/realName/role，带签发时间与过期时间。
+ * <b>claim 只是签发时的快照，不是可信身份</b>：当前角色与账号状态以数据库为准
+ * （{@link JwtAuthInterceptor} 每个请求按 id 查库），改角色 / 停用 / 删号后旧 token 立即失效。
  * 解析失败（过期、篡改、格式错）会抛 jjwt 的 JwtException，由拦截器统一转成 401。
  */
 @Component
@@ -39,7 +41,9 @@ public class JwtUtil {
                 .claim("role", user.getRole())
                 .issuedAt(new Date(now))
                 .expiration(new Date(expiration))
-                .signWith(signingKey)
+                // 显式指定算法：signWith(SecretKey) 会按密钥长度自动选 HS384/HS512，
+                // 导致注释写 HS256、实际签出 HS384。算法必须写死，避免换密钥长度时悄悄换算法。
+                .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
     }
 

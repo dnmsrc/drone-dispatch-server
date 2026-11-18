@@ -2,6 +2,8 @@ package com.skyshow.dispatch.security;
 
 import com.skyshow.dispatch.common.UnauthorizedException;
 import com.skyshow.dispatch.config.JwtProperties;
+import com.skyshow.dispatch.entity.AdminUser;
+import com.skyshow.dispatch.repository.AdminUserRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,10 +24,13 @@ public class JwtAuthInterceptor implements HandlerInterceptor {
 
     private final JwtUtil jwtUtil;
     private final JwtProperties jwtProperties;
+    private final AdminUserRepository adminUserRepository;
 
-    public JwtAuthInterceptor(JwtUtil jwtUtil, JwtProperties jwtProperties) {
+    public JwtAuthInterceptor(JwtUtil jwtUtil, JwtProperties jwtProperties,
+                              AdminUserRepository adminUserRepository) {
         this.jwtUtil = jwtUtil;
         this.jwtProperties = jwtProperties;
+        this.adminUserRepository = adminUserRepository;
     }
 
     @Override
@@ -42,14 +47,25 @@ public class JwtAuthInterceptor implements HandlerInterceptor {
         }
 
         String token = header.substring(prefix.length()).trim();
+        LoginUser tokenUser;
         try {
-            LoginUser user = jwtUtil.parse(token);
-            LoginUserHolder.set(user);
-            return true;
+            tokenUser = jwtUtil.parse(token);
         } catch (JwtException | IllegalArgumentException e) {
             // 过期、签名错误、格式非法等，统一按未认证处理
             throw new UnauthorizedException("登录凭证无效或已过期，请重新登录");
         }
+        // 令牌只证明「签过名」，不证明账号此刻仍然有效。角色与启用状态一律以数据库为准：
+        // 否则改角色、停用、删号之后旧 token 依旧能用到过期，默认密钥泄露时后果也被放大。
+        AdminUser account = adminUserRepository.findById(tokenUser.getAdminId()).orElse(null);
+        if (account == null) {
+            throw new UnauthorizedException("账号不存在，请重新登录");
+        }
+        if (account.getEnabled() == null || account.getEnabled() != 1) {
+            throw new UnauthorizedException("账号已停用，请联系管理员");
+        }
+        LoginUserHolder.set(new LoginUser(account.getId(), account.getUsername(),
+                account.getRealName(), account.getRole()));
+        return true;
     }
 
     @Override
