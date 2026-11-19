@@ -11,7 +11,7 @@
 
 **技术栈**：Java 21（Microsoft OpenJDK）+ Maven 3.9.11 + Spring Boot 4.1.2 + MySQL 8.4.10。
 
-已完成基础链路与最小骨架，并交付 **6 个业务域接口**：登录鉴权、场地、档期、计价、支付、字典。17 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录）。订单 / 合同 / 退款 / 咨询 / 媒体库 / H5 端尚未接入（内部路线图、ER 图与测试报告不随仓库公开）。
+已完成基础链路与最小骨架，并交付 **7 个业务域接口**：登录鉴权、场地、档期、计价、支付、字典、用户（管理端用户列表）。17 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录，演示用户见 `db/seed-users.sql`）。订单 / 合同 / 退款 / 咨询 / 媒体库 / H5 端尚未接入（内部路线图、ER 图与测试报告不随仓库公开）。
 
 安全基线（2026-11 先行测试后整改）：仓库内置的 JWT 默认密钥仅限本地开发，`prod` / `production` profile 下仍用默认值会**拒绝启动**；令牌每个请求按 id 查库校验账号存在、启用状态与角色；登录失败按「账号 + IP」限流（默认 5 次 / 5 分钟，可在 `application.yml` 的 `app.security` 下调整，`login-max-failures: 0` 关闭）。
 
@@ -36,6 +36,7 @@ mvn -DskipTests compile      # 仅编译验证
 | 计价 | `GET /api/pricing/groups`、`PUT /api/pricing/groups/{group}`、`PUT /api/pricing/rules/{id}`、`GET/PUT /api/pricing/custom`，匿名只读 `GET /api/pricing/public` / `group-status` / `refund-rules` | 写仅 ADMIN；只读登录或匿名 |
 | 支付 | `GET/PUT /api/payment-config` | 是（写 ADMIN） |
 | 字典 | `/api/dict/types`、`/api/dict/{dictCode}/items` 等 8 个端点 | 是（写 ADMIN） |
+| 用户 | `GET /api/users`（users + 订单聚合，手机号脱敏，按累计消费降序） | 是 |
 
 统一口径：所有响应为 `{ code, message, data }` 信封；业务 / 校验错误走 HTTP 200 + `body.code`，协议与路由级错误（未认证 401、路径不存在 404、方法不支持 405、内容类型不支持 415）返回真实 HTTP 状态。入参长度与领域语义校验都在 Service 层（`common/InputLimits` + 各域校验），不依赖前端控件限制。
 
