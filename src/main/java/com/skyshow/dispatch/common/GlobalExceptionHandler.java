@@ -43,6 +43,16 @@ public class GlobalExceptionHandler {
         return Result.error(401, e.getMessage());
     }
 
+    // H5 用户端未认证：传输层同样是 HTTP 401，但 body.code 用 H5 前端约定的 40100
+    // （H5 的 request.ts 明确按 40100 清本地登录态并跳登录页，与管理端 401 口径分开互不影响）。
+    // 注意这个方法必须比 handleUnauthorized 更具体，Spring 会按异常类型就近匹配：
+    // H5UnauthorizedException 命中本方法，普通 UnauthorizedException 仍走上面那个。
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ExceptionHandler(H5UnauthorizedException.class)
+    public Result<Void> handleH5Unauthorized(H5UnauthorizedException e) {
+        return Result.error(H5UnauthorizedException.CODE_H5_UNAUTHORIZED, e.getMessage());
+    }
+
     // 请求参数问题：缺参 / 类型不符（如 year=abc）属于调用方错误，返回 400 而不是兜底 500
     @ExceptionHandler({MissingServletRequestParameterException.class,
             MethodArgumentTypeMismatchException.class})

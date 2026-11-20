@@ -28,9 +28,14 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at  DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     deleted     TINYINT      NOT NULL DEFAULT 0 COMMENT '软删除：0 正常 1 已删',
     deleted_at  DATETIME(3)  NULL,
+    -- 账号合并留痕（docs/账号合并契约.md）：被并掉的账号不物理删除，身份位迁给主账号
+    -- 后自身 merged_into 指向主账号，留成「影子账号」——订单审计可追溯、旧 token 可重指向。
+    merged_into BIGINT       NULL COMMENT '账号合并：被并入的主账号 users.id；NULL=正常账号，非 NULL=影子账号',
+    merged_at   DATETIME(3)  NULL COMMENT '合并时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_users_openid (openid),
-    KEY idx_users_phone (phone)
+    KEY idx_users_phone (phone),
+    KEY idx_users_merged_into (merged_into)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='C 端用户';
 
 -- 2. 管理端账号

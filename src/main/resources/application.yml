@@ -63,3 +63,26 @@ app:
     # 登录失败限流：同一「账号 + IP」在窗口内失败达到上限后锁定，0 表示关闭（测试报告 BE-09）
     login-max-failures: 5
     login-window-minutes: 5
+
+  # ── 微信公众号网页授权（H5 登录用，WechatProperties 绑定）──
+  # 安全要求：
+  #   1. AppSecret 只能来自环境变量 WX_APP_SECRET，仓库里不写任何真实值；
+  #      code 换 openid 必须后端做，AppSecret 一旦出现在前端产物里等于任何人都能伪造登录。
+  #   2. enabled 默认 false：没申请公众号 / 本地演示时直接关闭，接口会返回明确业务错误，
+  #      不会带着空 appid/secret 去请求微信（那只会拿到 40013，更难排查）。
+  #   3. 上线前需在微信后台配置网页授权域名，且 code 一次性、5 分钟过期。
+  # 环境变量：WX_APP_ID / WX_APP_SECRET / APP_WECHAT_ENABLED=true
+  wechat:
+    enabled: ${APP_WECHAT_ENABLED:false}
+    app-id: ${WX_APP_ID:}
+    app-secret: ${WX_APP_SECRET:}
+    # 微信开放接口域名（本地联调用代理时可覆盖，生产保持官方域名）
+    api-base-url: ${APP_WECHAT_API_BASE_URL:https://api.weixin.qq.com}
+
+  # ── 短信验证码（演示通道，SmsProperties 绑定）──
+  # 当前不接短信服务商：验证码在服务端内存里固定为 demo-code，5 分钟有效、同号 60 秒不重发。
+  # demo-expose=true 仅适用于演示环境（/sms/code 会把固定码回给前端展示）；
+  # 生产必须设为 false 并接入真实服务商（见 SmsCodeService 的 TODO）。
+  sms:
+    demo-code: ${APP_SMS_DEMO_CODE:123456}
+    demo-expose: ${APP_SMS_DEMO_EXPOSE:true}
