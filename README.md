@@ -11,7 +11,7 @@
 
 **技术栈**：Java 21（Microsoft OpenJDK）+ Maven 3.9.11 + Spring Boot 4.1.2 + MySQL 8.4.10。
 
-已完成基础链路与最小骨架，并交付 **7 个业务域接口**：登录鉴权、场地、档期、计价、支付、字典、用户（管理端用户列表）。17 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录，演示用户见 `db/seed-users.sql`）。订单 / 合同 / 退款 / 咨询 / 媒体库 / H5 端尚未接入（内部路线图、ER 图与测试报告不随仓库公开）。
+已完成基础链路与最小骨架，并交付 **8 个业务域接口**：登录鉴权、场地、档期、计价、支付、字典、用户（管理端用户列表）、H5 用户端登录。17 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录，演示用户见 `db/seed-users.sql`）。订单 / 合同 / 退款 / 咨询 / 媒体库尚未接入；H5 端目前只接了登录鉴权（`/api/h5`），下单等业务接口仍在 H5 前端 mock 里（内部路线图、ER 图与测试报告不随仓库公开）。
 
 安全基线（2026-11 先行测试后整改）：仓库内置的 JWT 默认密钥仅限本地开发，`prod` / `production` profile 下仍用默认值会**拒绝启动**；令牌每个请求按 id 查库校验账号存在、启用状态与角色；登录失败按「账号 + IP」限流（默认 5 次 / 5 分钟，可在 `application.yml` 的 `app.security` 下调整，`login-max-failures: 0` 关闭）。
 
@@ -37,14 +37,15 @@ mvn -DskipTests compile      # 仅编译验证
 | 支付 | `GET/PUT /api/payment-config` | 是（写 ADMIN） |
 | 字典 | `/api/dict/types`、`/api/dict/{dictCode}/items` 等 8 个端点 | 是（写 ADMIN） |
 | 用户 | `GET /api/users`（users + 订单聚合，手机号脱敏，按累计消费降序） | 是 |
+| H5 鉴权 | `POST /api/h5/auth/wechat-login`、`/sms/code`、`/sms/login`，`GET /api/h5/auth/me`，`POST /api/h5/user/wechat-profile`、`/bind-phone`、`/bind-wechat` | 登录与发码匿名；其余需 user token（与管理端令牌互不通用） |
 
 统一口径：所有响应为 `{ code, message, data }` 信封；业务 / 校验错误走 HTTP 200 + `body.code`，协议与路由级错误（未认证 401、路径不存在 404、方法不支持 405、内容类型不支持 415）返回真实 HTTP 状态。入参长度与领域语义校验都在 Service 层（`common/InputLimits` + 各域校验），不依赖前端控件限制。
 
-代码按 `controller / service / repository / entity / dto / common / config / security` 分层：统一返回体 `Result`、全局异常处理（`GlobalExceptionHandler` + `BizException`/`UnauthorizedException`）、JWT 拦截器与登录上下文（`JwtAuthInterceptor` / `LoginUserHolder`）、CORS 白名单、首次启动默认管理员初始化（`DataInitializer`，仅 `admin_users` 为空时执行一次）。持久层当前用 `JdbcTemplate` 直写 SQL，后续可平滑替换为 MyBatis/JPA 而不动 service 层。
+代码按 `controller / service / repository / entity / dto / common / config / security` 分层：统一返回体 `Result`、全局异常处理（`GlobalExceptionHandler` + `BizException`/`UnauthorizedException`）、JWT 拦截器与登录上下文（`JwtAuthInterceptor` / `LoginUserHolder`）、CORS 白名单、首次启动默认管理员初始化（`DataInitializer`，仅 `admin_users` 为空时执行一次）。用户端是另一套身份域：`H5AuthInterceptor` / `H5LoginUserHolder`，承载 `/api/h5/**`，令牌带 `typ=user`，两套拦截器互相拒绝对方的令牌（避免 `users.id` 撞 `admin_users.id` 导致越权）。持久层当前用 `JdbcTemplate` 直写 SQL，后续可平滑替换为 MyBatis/JPA 而不动 service 层。
 
 ## 规划中的服务端职责（待定）
 
-- 用户端 API：微信登录、计价配置、档期查询、下单、支付、退款试算/申请、评价
+- 用户端 API：微信登录（已实现，见上表 `/api/h5`）、计价配置、档期查询、下单、支付、退款试算/申请、评价
 - 管理端 API：登录鉴权、订单流转（接单/拒单/开始/完成）、退款审批、档期与配置、场地字典
 - 数据存储：库表结构、迁移、种子数据（替代原型里的 `mock-server/data/db.json`）
 - 第三方集成：微信支付 / 微信登录 / 高德地图 / OSS —— 原型阶段均为模拟，正式版在此接入
