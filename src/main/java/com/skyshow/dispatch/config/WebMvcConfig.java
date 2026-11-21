@@ -54,6 +54,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(h5AuthInterceptor)
                 .addPathPatterns("/api/h5/**")
                 .excludePathPatterns(
+                        // 登录能力探测：登录页要先问「这台后端能用哪条通道」，此刻还没有 token
+                        "/api/h5/auth/capabilities",
                         // 微信登录：用一次性 code 换 openid，此刻还没有 token
                         "/api/h5/auth/wechat-login",
                         // 发送短信验证码：登录前动作，匿名

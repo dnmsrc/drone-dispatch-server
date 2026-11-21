@@ -1,6 +1,9 @@
 package com.skyshow.dispatch.controller;
 
 import com.skyshow.dispatch.common.Result;
+import com.skyshow.dispatch.config.SmsProperties;
+import com.skyshow.dispatch.config.WechatProperties;
+import com.skyshow.dispatch.dto.h5.H5CapabilitiesResponse;
 import com.skyshow.dispatch.dto.h5.H5CodeRequest;
 import com.skyshow.dispatch.dto.h5.H5LoginResponse;
 import com.skyshow.dispatch.dto.h5.H5MeResponse;
@@ -17,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * H5 用户端鉴权接口（统一 /api/h5 前缀，与管理端 /api/auth 零冲突）。
  *
- * <p>三个匿名接口（wechat-login / sms/code / sms/login）在 WebMvcConfig 的
+ * <p>四个匿名接口（capabilities / wechat-login / sms/code / sms/login）在 WebMvcConfig 的
  * H5AuthInterceptor 白名单内；本控制器的 /me 需要 H5 用户令牌。
  *
  * <p>请求体用 {@code required = false}：H5 的 axios/uni.request 在某些场景会发空体，
@@ -28,9 +31,27 @@ import org.springframework.web.bind.annotation.RestController;
 public class H5AuthController {
 
     private final H5AuthService h5AuthService;
+    private final WechatProperties wechatProperties;
+    private final SmsProperties smsProperties;
 
-    public H5AuthController(H5AuthService h5AuthService) {
+    public H5AuthController(H5AuthService h5AuthService,
+                            WechatProperties wechatProperties,
+                            SmsProperties smsProperties) {
         this.h5AuthService = h5AuthService;
+        this.wechatProperties = wechatProperties;
+        this.smsProperties = smsProperties;
+    }
+
+    /**
+     * 登录能力探测（匿名）：{@code { wechat, smsDemo }}。
+     *
+     * <p>前端登录页与 {@code npm run wx-doctor} 都靠它判断「这台后端能用哪条通道」，
+     * 免得文档上写着「后端要开微信」、实际没开，前端还傻乎乎地展示授权按钮。
+     */
+    @GetMapping("/capabilities")
+    public Result<H5CapabilitiesResponse> capabilities() {
+        return Result.success(
+                new H5CapabilitiesResponse(wechatProperties.isConfigured(), smsProperties.isDemoExpose()));
     }
 
     /** 微信网页授权登录：{@code { code }} → {@code { token, user, merged }}（匿名）。 */
