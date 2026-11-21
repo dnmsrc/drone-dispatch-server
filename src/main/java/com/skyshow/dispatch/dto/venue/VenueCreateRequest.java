@@ -1,6 +1,7 @@
 package com.skyshow.dispatch.dto.venue;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * 新增场地请求体：接收前端新增表单提交的字段。
@@ -27,7 +28,7 @@ public record VenueCreateRequest(
         Boolean enabled,
         /** 所在城市编码（字典 venue_city） */
         String city,
-        /** 空域性质：fit 适飞 / controlled 管制 */
+        /** 空域性质：FIT 适飞 / CONTROLLED 管制 */
         String airspace,
         /* ── 物理条件（实测） ── */
         Integer heightM,
@@ -54,5 +55,14 @@ public record VenueCreateRequest(
         /* ── 档案状态与展示 ── */
         /** 未实测标记：不传时由 Service 按「物理条件是否齐全」推断，齐全=已实测、不齐=未实测 */
         Boolean virtual,
-        String note) {
+        String note,
+        /* ── 档案来源与时效（合规结论会过期） ── */
+        /** 来源类型（字典 venue_source_type）：POI/SURVEY/GOV_DOC/OFFLINE_PERMIT/STRATEGY */
+        String sourceType,
+        /** 来源引用：文号、评估报告编号、许可文件号 */
+        String sourceRef,
+        /** 实测日期；来源是文件时填文件生效日期 */
+        LocalDate measuredAt,
+        /** 有效期至；不传 = 未登记（不降级，但不得宣称仍在有效期） */
+        LocalDate validUntil) {
 }

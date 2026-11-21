@@ -31,8 +31,9 @@ SET NAMES utf8mb4;
 INSERT IGNORE INTO sys_dict (dict_code, dict_name, system_flag, remark, sort) VALUES
     ('order_status', '订单状态', 1, '订单生命周期状态枚举（系统级下拉，不带价格；可按业务扩展）', 1),
     ('venue_city',     '场地城市',     1, '场地所在城市编码（H5 按城市查政策/审批/真高上限/天气），值需与原型 policy.js 的 CITIES 一致', 2),
-    ('venue_airspace', '场地空域性质', 1, 'fit 适飞空域 / controlled 管制空域；决定审批周期档、报价与判定结论', 3),
-    ('venue_permit',   '场地许可状态', 1, '场地管理方同意证明的办理状态；判定单「场地许可」一条据此出 PASS/WARN/FAIL', 4);
+    ('venue_airspace', '场地空域性质', 1, 'FIT 适飞空域 / CONTROLLED 管制空域；决定审批周期档、报价与判定结论', 3),
+    ('venue_permit',   '场地许可状态', 1, '场地管理方同意证明的办理状态；判定单「场地许可」一条据此出 PASS/WARN/FAIL', 4),
+    ('venue_source_type', '场地档案来源', 1, '这条档案数据的来源类型；决定该不该拿它出确定结论（POI/策略估算不算实测）', 5);
 
 -- ─────────────────────── 订单状态 order_status ────────────────────
 
@@ -63,11 +64,22 @@ INSERT IGNORE INTO sys_dict_item (dict_code, item_key, item_label, item_value, e
 
 -- ────────────────────── 场地空域性质 venue_airspace ──────────────────────
 INSERT IGNORE INTO sys_dict_item (dict_code, item_key, item_label, item_value, extra, sort, status) VALUES
-    ('venue_airspace', 'fit',        '适飞空域', 0.0000, '落在市级以上政府公布的适飞空域内，真高上限按城市 ceilingM', 1, 1),
-    ('venue_airspace', 'controlled', '管制空域', 0.0000, '不在适飞空域内，须按管制空域申请（审批周期取 large 档）', 2, 1);
+    ('venue_airspace', 'FIT',        '适飞空域', 0.0000, '落在市级以上政府公布的适飞空域内，真高上限按城市 ceilingM', 1, 1),
+    ('venue_airspace', 'CONTROLLED', '管制空域', 0.0000, '不在适飞空域内，须按管制空域申请（审批周期取 large 档）', 2, 1);
 
 -- ────────────────────── 场地许可状态 venue_permit ──────────────────────
 INSERT IGNORE INTO sys_dict_item (dict_code, item_key, item_label, item_value, extra, sort, status) VALUES
     ('venue_permit', 'GRANTED', '已取得同意证明', 0.0000, '已取得场地管理方书面同意（备案内容第七项）', 1, 1),
     ('venue_permit', 'PENDING', '办理中',         0.0000, '同意证明办理中，判定单出预警', 2, 1),
     ('venue_permit', 'NONE',    '未取得',         0.0000, '未取得同意证明，判定单不通过，需甲方协调或改场地', 3, 1);
+
+-- ────────────────────── 档案数据来源 venue_source_type ──────────────────────
+-- 与其它枚举的差别：它不参与判定，只回答「这份档案凭什么算数」。
+-- 判据：只有 SURVEY（实测）与 OFFLINE_PERMIT（线下许可文件）能支撑出确定结论；
+--   POI / GOV_DOC / STRATEGY 拿到的是点位或政策，不是场地物理条件。
+INSERT IGNORE INTO sys_dict_item (dict_code, item_key, item_label, item_value, extra, sort, status) VALUES
+    ('venue_source_type', 'SURVEY',         '现场实测',     0.0000, '实测物理条件，可支撑容量与判定结论', 1, 1),
+    ('venue_source_type', 'GOV_DOC',        '政府公告',     0.0000, '适飞空域/净空保护区等政府公告，需录文号与生效日', 2, 1),
+    ('venue_source_type', 'OFFLINE_PERMIT', '线下许可文件', 0.0000, '管理方同意证明、评估报告等线下文件', 3, 1),
+    ('venue_source_type', 'POI',            '地图兴趣点',   0.0000, '仅点位来自地图，物理条件未知', 4, 1),
+    ('venue_source_type', 'STRATEGY',       '策略估算',     0.0000, '按区域策略推算，未实测，不得出确定结论', 5, 1);

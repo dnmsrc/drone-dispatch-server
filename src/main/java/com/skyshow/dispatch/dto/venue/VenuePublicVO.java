@@ -1,6 +1,7 @@
 package com.skyshow.dispatch.dto.venue;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * H5 用户端场地视图（GET /api/h5/venues 的 venues 元素）。
@@ -51,5 +52,13 @@ public record VenuePublicVO(
         Boolean airportZone,
         Boolean virtual,
         String note,
+        /* ── 档案来源与时效 ── */
+        /** 来源类型（字典 venue_source_type）；H5 可据此决定要不要显示「数据来源」角标 */
+        String sourceType,
+        String sourceRef,
+        /** 实测日期 / 文件生效日期 */
+        LocalDate measuredAt,
+        /** 有效期至；null = 未登记，H5 不得据此宣称仍在有效期 */
+        LocalDate validUntil,
         Integer profileLevel) {
 }

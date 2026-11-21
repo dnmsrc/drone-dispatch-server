@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS venues (
     lat         DECIMAL(10,6) NULL COMMENT '纬度',
     -- 基础与空域
     city        VARCHAR(8)    NULL COMMENT '所在城市编码，取值见字典 venue_city（KM/DL/LJ/BS/BN/LC/QJ/YX）',
-    airspace    VARCHAR(16)   NULL COMMENT '空域性质：fit 适飞 / controlled 管制（字典 venue_airspace）',
+    airspace    VARCHAR(16)   NULL COMMENT '空域性质：FIT 适飞 / CONTROLLED 管制（字典 venue_airspace）',
     -- 物理条件（实测；决定最多能飞几架）
     height_m              INT           NULL COMMENT '表演真高（m），与城市 ceilingM 对比决定是否转管制报批',
     clear_radius_m        INT           NULL COMMENT '实测净空中心半径（m），团体标准要求 ≥ 500',
@@ -161,6 +161,11 @@ CREATE TABLE IF NOT EXISTS venues (
     -- 展示与档案状态（列名用 is_virtual：VIRTUAL 是 MySQL 关键字，裸用会被当成生成列修饰符）
     is_virtual  TINYINT       NOT NULL DEFAULT 1 COMMENT '未实测场地标记：1 未实测（只给预判定，不出容量）/ 0 已实测',
     note        VARCHAR(255)  NULL COMMENT '场地档案备注（合规依据、实测结论）',
+    -- 档案来源与时效（合规结论会过期：拿过期空域文件去报价是真会出事的）
+    source_type VARCHAR(16)   NULL COMMENT '数据来源类型（字典 venue_source_type）：POI/SURVEY/GOV_DOC/OFFLINE_PERMIT/STRATEGY',
+    source_ref  VARCHAR(200)  NULL COMMENT '来源引用：政府公告文号、评估报告编号、许可文件号',
+    measured_at DATE          NULL COMMENT '实测日期；来源是文件时填文件生效日期',
+    valid_until DATE          NULL COMMENT '有效期至；NULL = 未登记（不因未知降级，但不得宣称仍在有效期）',
     enabled     TINYINT       NOT NULL DEFAULT 1,
     created_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),

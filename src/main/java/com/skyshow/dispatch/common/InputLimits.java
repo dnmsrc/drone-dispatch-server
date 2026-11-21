@@ -21,6 +21,8 @@ public final class InputLimits {
     public static final int VENUE_POWER = 64;
     /** 场地档案备注：venues.note VARCHAR(255) */
     public static final int VENUE_NOTE = 255;
+    /** 档案来源引用（文号/报告号/许可号）：venues.source_ref VARCHAR(200) */
+    public static final int VENUE_SOURCE_REF = 200;
 
     /* ── schedule_days ── */
     /** 单日说明：schedule_days.note VARCHAR(100) */

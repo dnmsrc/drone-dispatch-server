@@ -1,6 +1,7 @@
 package com.skyshow.dispatch.dto.venue;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * 修改场地请求体：接收前端编辑表单提交的字段。
@@ -11,7 +12,7 @@ import java.math.BigDecimal;
  * <ul>
  *   <li><b>基础 5 字段（name / address / lng / lat / enabled）是「全量覆盖」</b>：沿用旧约定，
  *       enabled 缺失即 400，address 传空串就是清空。旧管理端表单一直这么传，不能悄悄改；</li>
- *   <li><b>档案 23 字段（city … note）是「null = 保持不变」</b>：因为改造前的管理端
+ *   <li><b>档案 27 字段（city … validUntil）是「null = 保持不变」</b>：因为改造前的管理端
  *       编辑弹窗只提交 5 个字段，若这里也按全量覆盖处理，一次普通的「改个地址」就会
  *       把整套合规档案清空 —— 那种数据丢失既不报错也很难被发现。</li>
  * </ul>
@@ -52,5 +53,10 @@ public record VenueUpdateRequest(
         Integer borderDistanceKm,
         Boolean airportZone,
         Boolean virtual,
-        String note) {
+        String note,
+        /* ── 档案来源与时效：同样是 null = 保留原值 ── */
+        String sourceType,
+        String sourceRef,
+        LocalDate measuredAt,
+        LocalDate validUntil) {
 }

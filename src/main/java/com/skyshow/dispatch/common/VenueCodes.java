@@ -21,9 +21,15 @@ public final class VenueCodes {
     private VenueCodes() {
     }
 
-    /** 空域性质：适飞 / 管制（对应字典 venue_airspace） */
-    public static final String AIRSPACE_FIT = "fit";
-    public static final String AIRSPACE_CONTROLLED = "controlled";
+    /**
+     * 空域性质：适飞 / 管制（对应字典 venue_airspace）。
+     *
+     * <p>2026-11 按《docs/枚举与编码规范.md》统一为全大写：此前是原型沿用的
+     * {@code fit} / {@code controlled}，与同批 {@code GRANTED} / {@code KM} 大小写混用。
+     * 改动的外部成本在 H5：原型引擎硬编码 {@code === 'fit'}，适配层必须加值映射。
+     */
+    public static final String AIRSPACE_FIT = "FIT";
+    public static final String AIRSPACE_CONTROLLED = "CONTROLLED";
     public static final Set<String> AIRSPACES = Set.of(AIRSPACE_FIT, AIRSPACE_CONTROLLED);
 
     /** 场地管理方许可状态（对应字典 venue_permit）；未填写按 NONE 处理，判定单为不通过 */
@@ -41,4 +47,19 @@ public final class VenueCodes {
      */
     public static final Set<String> CITIES =
             Set.of("KM", "BS", "LC", "QJ", "YX", "DL", "LJ", "BN");
+
+    /**
+     * 档案数据来源类型（对应字典 venue_source_type）。
+     *
+     * <p>它不参与判定，只回答「这份档案凭什么算数」。分层含义：只有 {@link #SOURCE_SURVEY}
+     * 与 {@link #SOURCE_OFFLINE_PERMIT} 拿到的是场地自身的实测/许可材料，
+     * 其余三种（POI / GOV_DOC / STRATEGY）拿到的是点位或政策，不能支撑「出确定结论」。
+     */
+    public static final String SOURCE_SURVEY = "SURVEY";
+    public static final String SOURCE_GOV_DOC = "GOV_DOC";
+    public static final String SOURCE_OFFLINE_PERMIT = "OFFLINE_PERMIT";
+    public static final String SOURCE_POI = "POI";
+    public static final String SOURCE_STRATEGY = "STRATEGY";
+    public static final Set<String> SOURCE_TYPES = Set.of(
+            SOURCE_SURVEY, SOURCE_GOV_DOC, SOURCE_OFFLINE_PERMIT, SOURCE_POI, SOURCE_STRATEGY);
 }

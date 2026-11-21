@@ -45,7 +45,7 @@ ALTER TABLE venues
         COMMENT '所在城市编码，取值见字典 venue_city（KM/DL/LJ/BS/BN/LC/QJ/YX）'
         AFTER lat,
     ADD COLUMN airspace VARCHAR(16) NULL
-        COMMENT '空域性质：fit 适飞 / controlled 管制（字典 venue_airspace）'
+        COMMENT '空域性质：FIT 适飞 / CONTROLLED 管制（字典 venue_airspace）'
         AFTER city,
     -- ── 物理条件（实测；决定最多能飞几架）──
     ADD COLUMN height_m INT NULL

@@ -12,6 +12,7 @@ import com.skyshow.dispatch.repository.VenueRepository;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -119,6 +120,10 @@ public class VenueService {
         venue.setBorderDistanceKm(request.borderDistanceKm());
         venue.setAirportZone(toTinyintOrZero(request.airportZone()));
         venue.setNote(nullIfBlank(request.note()));
+        venue.setSourceType(codeOrNull(request.sourceType()));
+        venue.setSourceRef(nullIfBlank(request.sourceRef()));
+        venue.setMeasuredAt(request.measuredAt());
+        venue.setValidUntil(request.validUntil());
 
         // 3. 档案状态：显式传了就以传的为准；没传就按「物理条件是否齐全」推断。
         //    这条推断让管理端两种用法都成立：只填名称 → 未实测；一次填全 → 已实测。
@@ -229,6 +234,20 @@ public class VenueService {
         if (request.note() != null) {
             venue.setNote(nullIfBlank(request.note()));
         }
+        if (request.sourceType() != null) {
+            venue.setSourceType(codeOrNull(request.sourceType()));
+        }
+        if (request.sourceRef() != null) {
+            venue.setSourceRef(nullIfBlank(request.sourceRef()));
+        }
+        // 日期类没有「清空」通道（同数值类）：null = 本次没提交。填错了要改，
+        // 就传新日期；想彻底作废一条过期记录，正确做法是停用该场地而不是抹掉日期。
+        if (request.measuredAt() != null) {
+            venue.setMeasuredAt(request.measuredAt());
+        }
+        if (request.validUntil() != null) {
+            venue.setValidUntil(request.validUntil());
+        }
 
         // 4. 校验合并后的结果（不是校验请求体）：先改字段再校验，
         //    这样「只提交 measuredAt 那部分」也能按完整档案判断是否齐全
@@ -281,6 +300,10 @@ public class VenueService {
                 toBool(v.getAirportZone()),
                 toBool(v.getVirtual()),
                 blankToNull(v.getNote()),
+                blankToNull(v.getSourceType()),
+                blankToNull(v.getSourceRef()),
+                v.getMeasuredAt(),
+                v.getValidUntil(),
                 profileLevel(v));
     }
 
@@ -290,7 +313,8 @@ public class VenueService {
      * <p>口径按需求文档 2.6，但判据用「字段是否真的能算出结果」而不是「填了几个字段」：
      * <ul>
      *   <li>0 仅点位：缺城市 / 空域 / 面积 / 硬上限 任一 → 容量算不出来，只能展示 + 预判定；</li>
-     *   <li>2 可出确定结论：已实测（virtual=0）且实测物理条件齐全 + 场地许可已取得 + 官方评估已做；</li>
+     *   <li>2 可出确定结论：已实测（virtual=0）且实测物理条件齐全 + 场地许可已取得 + 官方评估已做
+     *       + <b>档案未过期</b>（{@code valid_until} 非空且已过 → 强制降回 1；为空视为「未登记」，不降级）；</li>
      *   <li>1 可算容量：介于两者之间（能算容量区间，但结论仍需勘察或补齐许可）。</li>
      * </ul>
      */
@@ -305,7 +329,12 @@ public class VenueService {
                 && v.getEdgeRatio() != null && v.getProjectionMarginM() != null;
         boolean complianceDone = VenueCodes.PERMIT_GRANTED.equals(v.getPermit())
                 && toBool(v.getOfficialEvalDone());
-        if (surveyed && physicsComplete && complianceDone) {
+        // 有效期已过：结论本身就过期了，不能再当「确定结论」用 —— 拿过期空域文件去报价
+        // 是真会出事的（原型 note 里就写着「原昆政发〔2026〕1 号已停用」）。
+        // valid_until 为空视为「未登记」，不在这里降级：大部分场地拿不到官方有效期，
+        // 空着就降级等于把所有未登记场地永久压成 L1，与「查不到先置空」的口径矛盾。
+        boolean expired = v.getValidUntil() != null && v.getValidUntil().isBefore(LocalDate.now());
+        if (surveyed && physicsComplete && complianceDone && !expired) {
             return 2;
         }
         return 1;
@@ -323,6 +352,7 @@ public class VenueService {
         requireInSet(v.getCity(), VenueCodes.CITIES, "所在城市（city）");
         requireInSet(v.getAirspace(), VenueCodes.AIRSPACES, "空域性质（airspace）");
         requireInSet(v.getPermit(), VenueCodes.PERMITS, "场地许可（permit）");
+        requireInSet(v.getSourceType(), VenueCodes.SOURCE_TYPES, "档案来源类型（sourceType）");
 
         requireRange(v.getHeightM(), 1, 1000, "表演真高（heightM）");
         requireRange(v.getClearRadiusM(), 0, 100000, "净空中心半径（clearRadiusM）");
@@ -339,6 +369,13 @@ public class VenueService {
 
         InputLimits.optional(v.getPower(), InputLimits.VENUE_POWER, "供电条件");
         InputLimits.optional(v.getNote(), InputLimits.VENUE_NOTE, "场地备注");
+        InputLimits.optional(v.getSourceRef(), InputLimits.VENUE_SOURCE_REF, "来源引用（文号）");
+
+        // 有效期早于生效日期没有任何业务解释，几乎一定是录错（把两个输入框填反了）
+        if (v.getMeasuredAt() != null && v.getValidUntil() != null
+                && v.getValidUntil().isBefore(v.getMeasuredAt())) {
+            throw new BizException(400, "有效期（valid_until）不能早于实测/生效日期（measured_at）");
+        }
 
         // 已实测（virtual=0）的场地必须把物理条件补齐：这些列是 H5 容量/判定的输入，
         // 缺一个就会让 fitsTier() 拿到 null，页面显示「这个场地装不下任何规模」——

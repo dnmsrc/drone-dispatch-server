@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import org.springframework.jdbc.core.RowMapper;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -55,6 +56,10 @@ public class VenueRepository {
         venue.setAirportZone(rs.getInt("airport_zone"));
         venue.setVirtual(rs.getInt("is_virtual"));
         venue.setNote(rs.getString("note"));
+        venue.setSourceType(rs.getString("source_type"));
+        venue.setSourceRef(rs.getString("source_ref"));
+        venue.setMeasuredAt(rs.getObject("measured_at", LocalDate.class));
+        venue.setValidUntil(rs.getObject("valid_until", LocalDate.class));
         venue.setEnabled(rs.getInt("enabled"));
         venue.setCreatedAt(rs.getObject("created_at", LocalDateTime.class));
         venue.setUpdatedAt(rs.getObject("updated_at", LocalDateTime.class));
@@ -75,7 +80,8 @@ public class VenueRepository {
             + "launch_area_m2, projection_margin_m, circle_ok, crowd, power, distance_to_city_km, "
             + "daily_capacity, slot_capacity, max_drones_cap, permit, official_eval_done, "
             + "uses_specific_frequency, emc_complex, border, border_distance_km, airport_zone, "
-            + "is_virtual, note, enabled, created_at, updated_at, deleted, deleted_at";
+            + "is_virtual, note, source_type, source_ref, measured_at, valid_until, "
+            + "enabled, created_at, updated_at, deleted, deleted_at";
 
     /** 可写业务列（新增与修改共用一份，避免两条 SQL 的列清单漂移） */
     private static final String WRITABLE_COLUMNS =
@@ -83,10 +89,10 @@ public class VenueRepository {
             + "launch_area_m2, projection_margin_m, circle_ok, crowd, power, distance_to_city_km, "
             + "daily_capacity, slot_capacity, max_drones_cap, permit, official_eval_done, "
             + "uses_specific_frequency, emc_complex, border, border_distance_km, airport_zone, "
-            + "is_virtual, note, enabled";
+            + "is_virtual, note, source_type, source_ref, measured_at, valid_until, enabled";
 
     /** WRITABLE_COLUMNS 的占位符个数：改列清单时这里必须跟着改，编译期查不出来 */
-    private static final int WRITABLE_COUNT = 28;
+    private static final int WRITABLE_COUNT = 32;
 
     /** 查询所有「未删除」的场地（含启用与停用，停用态由前端按 enabled 标记展示），按 id 升序 */
     public List<Venue> findAllVenues() {
@@ -130,7 +136,8 @@ public class VenueRepository {
                 + "circle_ok = ?, crowd = ?, power = ?, distance_to_city_km = ?, daily_capacity = ?, "
                 + "slot_capacity = ?, max_drones_cap = ?, permit = ?, official_eval_done = ?, "
                 + "uses_specific_frequency = ?, emc_complex = ?, border = ?, border_distance_km = ?, "
-                + "airport_zone = ?, is_virtual = ?, note = ?, enabled = ? "
+                + "airport_zone = ?, is_virtual = ?, note = ?, "
+                + "source_type = ?, source_ref = ?, measured_at = ?, valid_until = ?, enabled = ? "
                 + "WHERE id = ? AND deleted = 0";
         Object[] args = java.util.Arrays.copyOf(writableArgs(venue), WRITABLE_COUNT + 1);
         args[WRITABLE_COUNT] = venue.getId();
@@ -192,6 +199,10 @@ public class VenueRepository {
                 v.getAirportZone(),
                 v.getVirtual(),
                 v.getNote(),
+                v.getSourceType(),
+                v.getSourceRef(),
+                v.getMeasuredAt(),
+                v.getValidUntil(),
                 v.getEnabled()
         };
     }

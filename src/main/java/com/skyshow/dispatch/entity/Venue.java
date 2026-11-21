@@ -1,6 +1,7 @@
 package com.skyshow.dispatch.entity;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -42,7 +43,7 @@ public class Venue {
 
     /** 所在城市编码，取值见字典 venue_city（KM/DL/LJ/BS/BN/LC/QJ/YX） */
     private String city;
-    /** 空域性质：fit 适飞 / controlled 管制 */
+    /** 空域性质：FIT 适飞 / CONTROLLED 管制 */
     private String airspace;
 
     /* ── 物理条件（实测） ── */
@@ -98,6 +99,17 @@ public class Venue {
     private Integer virtual;
     /** 场地档案备注（合规依据、实测结论） */
     private String note;
+
+    /* ── 档案来源与时效（合规结论会过期） ── */
+
+    /** 数据来源类型，字典 venue_source_type：POI / SURVEY / GOV_DOC / OFFLINE_PERMIT / STRATEGY */
+    private String sourceType;
+    /** 来源引用：政府公告文号、评估报告编号、许可文件号 */
+    private String sourceRef;
+    /** 实测日期；来源是文件时填文件生效日期 */
+    private LocalDate measuredAt;
+    /** 有效期至；null = 未登记（不降级，但不得宣称仍在有效期） */
+    private LocalDate validUntil;
 
     public Long getId() {
         return id;
@@ -361,6 +373,38 @@ public class Venue {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public String getSourceType() {
+        return sourceType;
+    }
+
+    public void setSourceType(String sourceType) {
+        this.sourceType = sourceType;
+    }
+
+    public String getSourceRef() {
+        return sourceRef;
+    }
+
+    public void setSourceRef(String sourceRef) {
+        this.sourceRef = sourceRef;
+    }
+
+    public LocalDate getMeasuredAt() {
+        return measuredAt;
+    }
+
+    public void setMeasuredAt(LocalDate measuredAt) {
+        this.measuredAt = measuredAt;
+    }
+
+    public LocalDate getValidUntil() {
+        return validUntil;
+    }
+
+    public void setValidUntil(LocalDate validUntil) {
+        this.validUntil = validUntil;
     }
 
 }
