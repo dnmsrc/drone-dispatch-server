@@ -11,7 +11,7 @@
 
 **技术栈**：Java 21（Microsoft OpenJDK）+ Maven 3.9.11 + Spring Boot 4.1.2 + MySQL 8.4.10。
 
-已完成基础链路与最小骨架，并交付 **8 个业务域接口**：登录鉴权、场地、档期、计价、支付、字典、用户（管理端用户列表）、H5 用户端登录。18 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录，演示用户见 `db/seed-users.sql`）。订单 / 合同 / 退款 / 咨询 / 媒体库的**表结构已建**（`orders`、`order_price_items`、`order_events`、`payments`、`refunds`、`reviews`、`order_media`、`contracts`、`contract_payment_schedule`、`company_bank_accounts`），但 Java 侧尚无对应的 controller/service/repository；H5 端目前只接了登录鉴权（`/api/h5`），下单等业务接口仍在 H5 前端 mock 里（内部路线图、ER 图与测试报告不随仓库公开）。
+已完成基础链路与最小骨架，并交付 **8 个业务域接口**：登录鉴权、场地（含场地档案）、档期、计价、支付、字典、用户（管理端用户列表）、H5 用户端登录。18 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录，演示用户见 `db/seed-users.sql`）。**场地档案**已从 4 个业务列扩到 27 个（23 个档案列：城市/空域/物理条件/容量/合规/备注），并新增 H5 匿名只读 `GET /api/h5/venues`；7 条云南演示档案见 `db/seed-venues.sql`，存量库迁移见 `db/alter-venue-profile.sql`（字段依据与与文档的差异见 `docs/场地档案字段与接口-交付说明.md`）。订单 / 合同 / 退款 / 咨询 / 媒体库的**表结构已建**（`orders`、`order_price_items`、`order_events`、`payments`、`refunds`、`reviews`、`order_media`、`contracts`、`contract_payment_schedule`、`company_bank_accounts`），但 Java 侧尚无对应的 controller/service/repository；H5 端目前只接了登录鉴权（`/api/h5`）与场地清单，下单等业务接口仍在 H5 前端 mock 里（内部路线图、ER 图与测试报告不随仓库公开）。
 
 安全基线（2026-11 先行测试后整改）：仓库内置的 JWT 默认密钥仅限本地开发，`prod` / `production` profile 下仍用默认值会**拒绝启动**；令牌每个请求按 id 查库校验账号存在、启用状态与角色；登录失败按「账号 + IP」限流（默认 5 次 / 5 分钟，可在 `application.yml` 的 `app.security` 下调整，`login-max-failures: 0` 关闭）。
 
@@ -56,7 +56,7 @@ mvn -DskipTests compile      # 仅编译验证
 |---|---|---|
 | 运维 | `GET /api/health`、`GET /api/demo/error` | 否 |
 | 鉴权 | `POST /api/auth/login`、`GET /api/auth/me` | login 匿名；/me 需 token |
-| 场地 | `GET/POST /api/venues`、`GET/PUT/DELETE /api/venues/{id}` | 是 |
+| 场地 | `GET/POST /api/venues`、`GET/PUT/DELETE /api/venues/{id}`；H5 匿名只读 `GET /api/h5/venues` | 管理端需 token；`/api/h5/venues` 匿名（只返回启用且未删除） |
 | 档期 | `GET/PUT /api/schedule/global`、`GET /api/schedule/month`、`GET /api/schedule/days/{date}`、`PUT /api/schedule/days/{date}/slots` / `closed` / `note`、`GET /api/schedule/public` | 管理端需 token；`/public` 匿名只读 |
 | 计价 | `GET /api/pricing/groups`、`PUT /api/pricing/groups/{group}`、`PUT /api/pricing/rules/{id}`、`GET/PUT /api/pricing/custom`，匿名只读 `GET /api/pricing/public` / `group-status` / `refund-rules` | 写仅 ADMIN；只读登录或匿名 |
 | 支付 | `GET/PUT /api/payment-config` | 是（写 ADMIN） |

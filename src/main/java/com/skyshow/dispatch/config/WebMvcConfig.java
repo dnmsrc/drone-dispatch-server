@@ -50,10 +50,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/h5/**"
                 );
 
-        // H5 用户端拦截器：只拦 /api/h5/**，三个匿名接口进白名单
+        // H5 用户端拦截器：只拦 /api/h5/**，匿名接口进白名单
         registry.addInterceptor(h5AuthInterceptor)
                 .addPathPatterns("/api/h5/**")
                 .excludePathPatterns(
+                        // 场地清单：H5 场地页未登录也要渲染列表；只返回启用且未删除的场地
+                        "/api/h5/venues",
                         // 登录能力探测：登录页要先问「这台后端能用哪条通道」，此刻还没有 token
                         "/api/h5/auth/capabilities",
                         // 微信登录：用一次性 code 换 openid，此刻还没有 token

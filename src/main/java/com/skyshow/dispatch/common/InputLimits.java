@@ -17,6 +17,10 @@ public final class InputLimits {
     public static final int VENUE_NAME = 100;
     /** 详细地址：venues.address VARCHAR(200) */
     public static final int VENUE_ADDRESS = 200;
+    /** 供电条件：venues.power VARCHAR(64) */
+    public static final int VENUE_POWER = 64;
+    /** 场地档案备注：venues.note VARCHAR(255) */
+    public static final int VENUE_NOTE = 255;
 
     /* ── schedule_days ── */
     /** 单日说明：schedule_days.note VARCHAR(100) */
