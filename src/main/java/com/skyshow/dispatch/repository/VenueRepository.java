@@ -144,6 +144,12 @@ public class VenueRepository {
         return jdbcTemplate.update(sql, args);
     }
 
+    /** 只更新启用状态（管理端「字段只读、仅留开关」专用），不动任何档案字段 */
+    public int updateEnabled(Long id, Integer enabled) {
+        String sql = "UPDATE venues SET enabled = ? WHERE id = ? AND deleted = 0";
+        return jdbcTemplate.update(sql, enabled, id);
+    }
+
     /** 软删除：把 deleted 置 1 并记录删除时间，不真正 DELETE 数据，返回受影响行数 */
     public int softDeleteById(Long id) {
         String sql = "UPDATE venues SET deleted = 1, deleted_at = NOW(3) "

@@ -255,6 +255,24 @@ public class VenueService {
         venueRepository.update(venue);
     }
 
+    /**
+     * 只切启用/停用。
+     *
+     * <p>与 {@link #updateVenue} 分开是刻意的：那条路径要求 name 与 enabled 都齐全，
+     * 管理端改为「档案只读」后前端拼不出完整表单，硬拼就是每次点开关重写一遍地址。
+     * 这里只写 {@code enabled} 一列，任何档案字段都不会被碰到。
+     *
+     * <p>不停用已软删的场地：findById 已过滤 deleted，404 即拦截。
+     */
+    public void updateEnabled(Long id, Boolean enabled) {
+        if (enabled == null) {
+            throw new BizException(400, "启用状态不能为空（true/false）");
+        }
+        venueRepository.findById(id)
+                .orElseThrow(() -> new BizException(404, "场地不存在或已删除"));
+        venueRepository.updateEnabled(id, toEnabledFlag(enabled));
+    }
+
     /** 软删除场地：不存在 / 已删除返回 404，成功无返回体 */
     public void deleteVenue(Long id) {
         venueRepository.findById(id)

@@ -2,6 +2,7 @@ package com.skyshow.dispatch.controller;
 
 import com.skyshow.dispatch.common.Result;
 import com.skyshow.dispatch.dto.venue.VenueCreateRequest;
+import com.skyshow.dispatch.dto.venue.VenueEnabledRequest;
 import com.skyshow.dispatch.dto.venue.VenueUpdateRequest;
 import com.skyshow.dispatch.entity.Venue;
 import com.skyshow.dispatch.service.VenueService;
@@ -58,6 +59,19 @@ public class VenueController {
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         venueService.deleteVenue(id);
+        return Result.success(null);
+    }
+
+    /**
+     * 只切启用/停用：{@code PUT /api/venues/5/enabled}，请求体 {@code {"enabled":false}}。
+     *
+     * <p>管理端改为「档案字段只读、只保留启用开关」后专用。不能复用 {@code PUT /{id}} ——
+     * 那个接口的 name 与 enabled 都是必填，只发 enabled 会 400「请填写场地名称」。
+     */
+    @PutMapping("/{id}/enabled")
+    public Result<Void> updateEnabled(@PathVariable Long id,
+                                      @RequestBody VenueEnabledRequest request) {
+        venueService.updateEnabled(id, request.enabled());
         return Result.success(null);
     }
 
