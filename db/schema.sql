@@ -121,20 +121,53 @@ CREATE TABLE IF NOT EXISTS pricing_rule (
     KEY idx_pricing_group_sort (group_code, status, sort)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='计价规则（带价规则，按分组维护）';
 
--- 6. 预设场地
+-- 6. 预设场地（点位 + 场地档案）
+-- 档案不只是「名字 + 地址」：H5 的容量判定 / 合规判定 / 报价 / 日历四个引擎都读这里的物理与合规字段，
+--   缺 city 或 airspace 时算出来的报价和判定结论就是错的。字段依据是原型引擎实际读取的字段并集，
+--   明细与依据见 db/alter-venue-profile.sql 文件头与 docs/场地档案字段与接口-交付说明.md。
+-- is_virtual 决定两种档案状态：1 未实测（物理条件可空，只给预判定 + 待实地勘察）
+--   / 0 已实测（Service 校验物理条件必须齐全）。新建场地默认 1，避免「标了实测却是空档案」。
 CREATE TABLE IF NOT EXISTS venues (
-    id         BIGINT        NOT NULL AUTO_INCREMENT,
-    name       VARCHAR(100)  NOT NULL,
-    address    VARCHAR(200)  NOT NULL,
-    lng        DECIMAL(10,6) NULL COMMENT '经度',
-    lat        DECIMAL(10,6) NULL COMMENT '纬度',
-    enabled    TINYINT       NOT NULL DEFAULT 1,
-    created_at DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    updated_at DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-    deleted    TINYINT       NOT NULL DEFAULT 0,
-    deleted_at DATETIME(3)   NULL,
+    id          BIGINT        NOT NULL AUTO_INCREMENT,
+    name        VARCHAR(100)  NOT NULL,
+    address     VARCHAR(200)  NOT NULL,
+    lng         DECIMAL(10,6) NULL COMMENT '经度',
+    lat         DECIMAL(10,6) NULL COMMENT '纬度',
+    -- 基础与空域
+    city        VARCHAR(8)    NULL COMMENT '所在城市编码，取值见字典 venue_city（KM/DL/LJ/BS/BN/LC/QJ/YX）',
+    airspace    VARCHAR(16)   NULL COMMENT '空域性质：fit 适飞 / controlled 管制（字典 venue_airspace）',
+    -- 物理条件（实测；决定最多能飞几架）
+    height_m              INT           NULL COMMENT '表演真高（m），与城市 ceilingM 对比决定是否转管制报批',
+    clear_radius_m        INT           NULL COMMENT '实测净空中心半径（m），团体标准要求 ≥ 500',
+    edge_ratio            DECIMAL(4,2)  NULL COMMENT '边缘水平距离 / 飞行高度（倍），团体标准要求 ≥ 1.5',
+    launch_area_m2        INT           NULL COMMENT '起降区面积（m²），要求 ≥ 2 × 集群展开面积',
+    projection_margin_m   INT           NULL COMMENT '画面垂直投射地面边界外延（m），武汉规范要求 ≥ 30',
+    circle_ok             TINYINT       NOT NULL DEFAULT 0 COMMENT '圈层防护是否落实：1 落实 / 0 需补建',
+    crowd                 INT           NULL COMMENT '场地默认观众规模（人），未填观众数时兜底',
+    power                 VARCHAR(64)   NULL COMMENT '供电条件，如「市电（380V/60A）」「发电机（需自备）」',
+    distance_to_city_km   DECIMAL(6,1)  NULL COMMENT '距市区（km），报价后勤档：> 30 / > 10 分档',
+    -- 容量与档期
+    daily_capacity        INT           NULL COMMENT '该场地每日可接单数（日历容量）',
+    slot_capacity         INT           NULL COMMENT '该场地单时段容量（日历容量）',
+    max_drones_cap        INT           NULL COMMENT '场地硬上限（架），与面积算出的上限取小',
+    -- 合规档案（判定单逐条结论）
+    permit                VARCHAR(16)   NULL COMMENT '场地管理方许可：GRANTED/PENDING/NONE（字典 venue_permit）',
+    official_eval_done    TINYINT       NOT NULL DEFAULT 0 COMMENT '是否已做过初次活动可行性评估：1 已做（二次活动不重做）/ 0 未做',
+    uses_specific_frequency TINYINT     NOT NULL DEFAULT 0 COMMENT '是否使用型号核准的特定频率：1 是（免频率许可）/ 0 否',
+    emc_complex           TINYINT       NOT NULL DEFAULT 0 COMMENT '电磁环境是否复杂：1 复杂（判定不通过）/ 0 无强干扰源',
+    border                TINYINT       NOT NULL DEFAULT 0 COMMENT '是否边境地区：1 是（涉边境管制空域）',
+    border_distance_km    INT           NULL COMMENT '距国（边）境距离（km），配合 border 出条款',
+    airport_zone          TINYINT       NOT NULL DEFAULT 0 COMMENT '是否机场净空保护区：1 是（判定预警 + 判定费 +600）',
+    -- 展示与档案状态（列名用 is_virtual：VIRTUAL 是 MySQL 关键字，裸用会被当成生成列修饰符）
+    is_virtual  TINYINT       NOT NULL DEFAULT 1 COMMENT '未实测场地标记：1 未实测（只给预判定，不出容量）/ 0 已实测',
+    note        VARCHAR(255)  NULL COMMENT '场地档案备注（合规依据、实测结论）',
+    enabled     TINYINT       NOT NULL DEFAULT 1,
+    created_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at  DATETIME(3)   NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    deleted     TINYINT       NOT NULL DEFAULT 0,
+    deleted_at  DATETIME(3)   NULL,
     PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='预设场地';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='预设场地（点位 + 场地档案）';
 
 -- 7. 档期日配置（一天一行）
 -- 容量口径（对齐原型 v7）：当日可接单名额 = slots 时段数（一个时段 = 一个名额），
