@@ -109,8 +109,11 @@ public class VenueRepository {
      * 让数据库先筛掉比例不小的停用行比全量取回再滤更划算。
      */
     public List<Venue> findEnabledVenues() {
+        // permit = 'GRANTED'：官方许可还在办理中（PENDING）、明确不批（NONE）或未填（NULL）的场地
+        // 都不进 H5 可预约清单 —— 用户对着「办理中」的场地下单，排期时才发现这个场地根本接不了，
+        // 比少显示一个场地糟糕得多。管理端走 listVenues()，那边必须看得到全部才能办许可、改状态。
         String sql = "SELECT " + COLUMNS
-                + " FROM venues WHERE deleted = 0 AND enabled = 1 ORDER BY id";
+                + " FROM venues WHERE deleted = 0 AND enabled = 1 AND permit = 'GRANTED' ORDER BY id";
         return jdbcTemplate.query(sql, VENUE_MAPPER);
     }
 
