@@ -47,6 +47,17 @@ public final class InputLimits {
     /** pricing_rule.extra / sys_dict_item.extra 同为 VARCHAR(255) */
     public static final int EXTRA = 255;
 
+    /* ── apply_draft ── */
+    /**
+     * H5 申请单草稿 JSON 文本上限：262144 字符（256KB）。
+     *
+     * <p>列本身是 MEDIUMTEXT（约 16MB），这个上限故意远低于列宽：
+     * 草稿是「申请单全量状态镜像」，正常只有几 KB（实测滇池一单含价目快照约 3KB）；
+     * 放到列宽级别的唯一后果是有人拿这个口子当文件存储，之后每次 GET 都把 16MB 读进内存。
+     * 256KB 留足余量（照片凭证等二进制不应进草稿，走 order_media）。
+     */
+    public static final int APPLY_DRAFT_PAYLOAD = 262_144;
+
     /**
      * 必填字段：去空白后不能为空且不超过 {@code max} 字符，否则 400。
      *

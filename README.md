@@ -11,7 +11,7 @@
 
 **技术栈**：Java 21（Microsoft OpenJDK）+ Maven 3.9.11 + Spring Boot 4.1.2 + MySQL 8.4.10。
 
-已完成基础链路与最小骨架，并交付 **8 个业务域接口**：登录鉴权、场地（含场地档案）、档期、计价、支付、字典、用户（管理端用户列表）、H5 用户端登录。18 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录，演示用户见 `db/seed-users.sql`）。**场地档案**已从 4 个业务列扩到 27 个（23 个档案列：城市/空域/物理条件/容量/合规/备注），并新增 H5 匿名只读 `GET /api/h5/venues`；7 条云南演示档案见 `db/seed-venues.sql`，存量库迁移见 `db/alter-venue-profile.sql`（字段依据与与文档的差异见 `docs/场地档案字段与接口-交付说明.md`）。订单 / 合同 / 退款 / 咨询 / 媒体库的**表结构已建**（`orders`、`order_price_items`、`order_events`、`payments`、`refunds`、`reviews`、`order_media`、`contracts`、`contract_payment_schedule`、`company_bank_accounts`），但 Java 侧尚无对应的 controller/service/repository；H5 端目前只接了登录鉴权（`/api/h5`）与场地清单，下单等业务接口仍在 H5 前端 mock 里（内部路线图、ER 图与测试报告不随仓库公开）。
+已完成基础链路与最小骨架，并交付 **8 个业务域接口**：登录鉴权、场地（含场地档案）、档期、计价、支付、字典、用户（管理端用户列表）、H5 用户端登录。19 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录，演示用户见 `db/seed-users.sql`）。**场地档案**已从 4 个业务列扩到 27 个（23 个档案列：城市/空域/物理条件/容量/合规/备注），并新增 H5 匿名只读 `GET /api/h5/venues`；7 条云南演示档案见 `db/seed-venues.sql`，存量库迁移见 `db/alter-venue-profile.sql`（字段依据与与文档的差异见 `docs/场地档案字段与接口-交付说明.md`）。订单 / 合同 / 退款 / 咨询 / 媒体库的**表结构已建**（`orders`、`order_price_items`、`order_events`、`payments`、`refunds`、`reviews`、`order_media`、`contracts`、`contract_payment_schedule`、`company_bank_accounts`），但 Java 侧尚无对应的 controller/service/repository；H5 端目前只接了登录鉴权（`/api/h5`）、场地清单与**申请单草稿**（`PUT/GET/DELETE /api/h5/apply-draft`，登录态跨设备续填，表 `apply_draft`，存量库迁移见 `db/alter-apply-draft.sql`），下单等业务接口仍在 H5 前端 mock 里（内部路线图、ER 图与测试报告不随仓库公开）。
 
 安全基线（2026-11 先行测试后整改）：仓库内置的 JWT 默认密钥仅限本地开发，`prod` / `production` profile 下仍用默认值会**拒绝启动**；令牌每个请求按 id 查库校验账号存在、启用状态与角色；登录失败按「账号 + IP」限流（默认 5 次 / 5 分钟，可在 `application.yml` 的 `app.security` 下调整，`login-max-failures: 0` 关闭）。
 
@@ -63,6 +63,7 @@ mvn -DskipTests compile      # 仅编译验证
 | 字典 | `/api/dict/types`、`/api/dict/{dictCode}/items` 等 8 个端点 | 是（写 ADMIN） |
 | 用户 | `GET /api/users`（users + 订单聚合，手机号脱敏，按累计消费降序） | 是 |
 | H5 鉴权 | `POST /api/h5/auth/wechat-login`、`/sms/code`、`/sms/login`，`GET /api/h5/auth/me`，`POST /api/h5/user/wechat-profile`、`/bind-phone`、`/bind-wechat` | 登录与发码匿名；其余需 user token（与管理端令牌互不通用） |
+| H5 申请草稿 | `PUT/GET/DELETE /api/h5/apply-draft`（每用户一份，覆盖式保存；GET 无草稿时 `data=null`，DELETE 幂等） | 是（user token，**不进**匿名白名单） |
 
 统一口径：所有响应为 `{ code, message, data }` 信封；业务 / 校验错误走 HTTP 200 + `body.code`，协议与路由级错误（未认证 401、路径不存在 404、方法不支持 405、内容类型不支持 415）返回真实 HTTP 状态。入参长度与领域语义校验都在 Service 层（`common/InputLimits` + 各域校验），不依赖前端控件限制。
 

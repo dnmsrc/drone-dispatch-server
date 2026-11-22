@@ -416,3 +416,26 @@ CREATE TABLE IF NOT EXISTS company_bank_accounts (
     updated_at    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='公司收款账户';
+
+-- ──────────────────── H5 用户端域（1 表）────────────────────
+
+-- 18. H5 申请单草稿（每用户一份，登录后跨设备恢复）
+-- 为什么 payload 是 JSON 文本而不是关系列：草稿是申请单全量状态的镜像（场地、规模、
+--   判定单、报价快照、确认留痕……），结构随 H5 页面迭代演进、且每次改动就整份覆盖。
+--   拆成关系列等于在服务端复刻一遍前端状态机，H5 加一个步骤后端就要跟着改表；
+--   这里的职责只是「原样存取」，不解读、不校验语义（长度除外）。
+-- 与 sessionStorage 的分工：浏览器本地那份是「关页面不丢」的即时副本，本表是「换设备能续填」
+--   的唯一直源；登录后 H5 拉本表整体覆盖本地，无行则不覆盖（保留本地草稿）。
+-- 一个人一行（uk_apply_draft_user）：新 PUT 整份替换，不做字段合并 —— 多份并存会让
+--   「恢复哪一份」变成需要仲裁的问题，而草稿本来就是「当前这一份」。
+-- 无软删：草稿不是业务留痕，删除即物理删除；用户重新申请/退出登录即 DELETE。
+CREATE TABLE IF NOT EXISTS apply_draft (
+    id         BIGINT      NOT NULL AUTO_INCREMENT,
+    user_id    BIGINT      NOT NULL COMMENT '所属用户 → users.id',
+    payload    MEDIUMTEXT  NOT NULL COMMENT '草稿 JSON（申请单全量状态，含价目快照），服务端原样存取',
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_apply_draft_user (user_id),
+    CONSTRAINT fk_apply_draft_user FOREIGN KEY (user_id) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='H5 申请单草稿（每用户一份，登录后跨设备恢复）';
