@@ -26,6 +26,7 @@ import com.skyshow.dispatch.security.LoginUserHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -173,13 +174,19 @@ public class ScheduleService {
      *
      * <p>已订时段不可被单方面撤销：即便不在请求列表里也强制保留，并在返回体 blocked 中回报；
      * 保留后与请求时段重叠则整批 400（不写半截），避免订单挂在已消失的时段上。
+     *
+     * <p>并发口径：整段在一个事务内，先占位再对该日行加排他锁（{@code SELECT ... FOR UPDATE}），
+     * 把「读现状 → 校验 → 写」收成原子操作。两个管理员同时改同一天时后者会被行锁阻塞，
+     * 等前者提交后才读到新值，不会再把对方刚写的内容静默覆盖掉。
      */
+    @Transactional
     public SaveSlotsResult saveDaySlots(LocalDate date, DaySlotsRequest request) {
         requireAdmin();
         if (request == null) {
             throw new BizException(400, "请求体不能为空");
         }
-        ScheduleDay existing = dayRepository.findByDate(date).orElseGet(() -> newDay(date));
+        dayRepository.ensureRow(date);
+        ScheduleDay existing = lockDay(date);
         Map<String, Integer> booked = bookedCounts(date);
         // 说明长度对齐 schedule_days.note VARCHAR(100)：超长此前会撞 MySQL 变 500
         String note = request.note() != null
@@ -246,13 +253,18 @@ public class ScheduleService {
      *
      * <p>已有订单的日子不允许停工：休整日 slots 为空、limit=0，H5 查不到任何可约时段，
      * 已付款订单会变成「休整日里的订单」，执行端与客户感知都会炸。存量订单需先走改期 / 退款。
+     *
+     * <p>并发口径：先占位再对该日行加排他锁，把「数订单 → 判定 → 写休整」收进同一事务。
+     * 这样「数到 0 单」与「写 closed=1」之间不再有窗口，判定结果就是写入时的真实状态。
      */
+    @Transactional
     public void setClosed(LocalDate date, DayClosedRequest request) {
         requireAdmin();
         if (request == null || request.closed() == null) {
             throw new BizException(400, "休整标记不能为空");
         }
-        ScheduleDay existing = dayRepository.findByDate(date).orElseGet(() -> newDay(date));
+        dayRepository.ensureRow(date);
+        ScheduleDay existing = lockDay(date);
         int closed = request.closed() ? 1 : 0;
         if (closed == 1) {
             int booked = dayRepository.countBookedDay(date);
@@ -271,14 +283,18 @@ public class ScheduleService {
      *
      * <p>此前 note 只能借 closed 端点写入，且必须回传 closed 原值，并发下会把别人刚设的
      * 休整状态翻回去。独立端点让「改说明」与「改档期状态」互不干扰，返回最新单日视图供前端回填。
+     *
+     * <p>并发口径：同样在事务内对该日行加排他锁再读写，避免两个端点同时改同一天时互相覆盖。
      */
+    @Transactional
     public ScheduleCellVO saveDayNote(LocalDate date, DayNoteRequest request) {
         requireAdmin();
         if (request == null) {
             throw new BizException(400, "请求体不能为空");
         }
         String note = InputLimits.optional(request.note(), InputLimits.SCHEDULE_NOTE, "单日说明");
-        ScheduleDay existing = dayRepository.findByDate(date).orElse(null);
+        dayRepository.ensureRow(date);
+        ScheduleDay existing = lockDay(date);
         if (existing == null) {
             // 从未配置过的日期：只有非空说明才需要建行，否则保持「沿用默认」不建行
             if (!note.isEmpty()) {
@@ -291,6 +307,18 @@ public class ScheduleService {
     }
 
     /* ═══════════════════ 内部装配 ═══════════════════ */
+
+    /**
+     * 取该日配置并加排他锁（必须在事务内）。调用前须先 {@link ScheduleDayRepository#ensureRow}，
+     * 否则「无行可锁」会让并发写全部落空。
+     *
+     * <p>理论上 ensureRow 之后必然有行，这里仍保留兜底：行若因极端情况缺失，按「沿用默认」处理，
+     * 而不是抛 NPE 变成 500。
+     */
+    private ScheduleDay lockDay(LocalDate date) {
+        ScheduleDay locked = dayRepository.lockByDate(date);
+        return locked != null ? locked : newDay(date);
+    }
 
     /** 该日是否休整日（无覆盖行视为正常营业） */
     private boolean isClosed(ScheduleDay day) {

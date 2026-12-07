@@ -55,6 +55,30 @@ public class ScheduleDayRepository {
         return jdbcTemplate.update(sql, date, closed, slotsJson, note);
     }
 
+    /**
+     * 占位建行：该日尚无覆盖行时先插一条「沿用默认」的空行，让后续 {@link #lockByDate} 有行可锁。
+     * 已存在则不动（幂等），因此并发下只会有一行，不会产生重复。
+     *
+     * <p>没有这一步，「无行可锁」会让两个并发写各自 SELECT FOR UPDATE 都返回空、都拿不到锁，
+     * 行锁方案就退化成无锁。占位行 closed=0 / slots=NULL 的语义正是「沿用全局默认」，
+     * 与未建行等价，读路径不会因此改变行为。
+     */
+    public void ensureRow(LocalDate date) {
+        jdbcTemplate.update(
+                "INSERT IGNORE INTO schedule_days (schedule_date, closed, slots, note) VALUES (?, 0, NULL, NULL)",
+                date);
+    }
+
+    /**
+     * 对该日行加排他锁（必须在事务内调用，否则锁在语句结束即释放，等于没加）。
+     * 返回 null 表示该日仍无覆盖行（调用方应先 {@link #ensureRow}）。
+     */
+    public ScheduleDay lockByDate(LocalDate date) {
+        String sql = "SELECT " + COLUMNS + " FROM schedule_days WHERE schedule_date = ? FOR UPDATE";
+        List<ScheduleDay> list = jdbcTemplate.query(sql, MAPPER, date);
+        return list.stream().findFirst().orElse(null);
+    }
+
     /** 删除单日配置行（恢复为沿用全局默认） */
     public int deleteByDate(LocalDate date) {
         return jdbcTemplate.update("DELETE FROM schedule_days WHERE schedule_date = ?", date);
