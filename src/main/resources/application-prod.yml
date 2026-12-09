@@ -1,0 +1,77 @@
+# ============================================================
+# 生产环境配置（profile: prod）
+#
+# 启动方式：
+#   java -jar target/drone-dispatch-server-*.jar --spring.profiles.active=prod
+#   mvn spring-boot:run -Dspring-boot.run.profiles=prod
+#
+# 设计原则：
+#   1. 敏感值与部署相关值一律走环境变量，且**不给默认值** —— 缺失即启动失败，
+#      避免带着开发默认值上线（数据库口令、JWT 密钥、CORS 来源都是这一类）。
+#   2. JwtSecretGuard 会在 prod profile 下二次把关：密钥为空、不足 32 字节、
+#      或仍是仓库内置默认值，一律拒绝启动。
+#   3. 本文件不提交任何真实域名 / 口令 / 密钥。
+# ============================================================
+
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: drone-dispatch-server
+
+  datasource:
+    # 三个值都必须由部署环境注入，缺失时占位符解析失败 → 启动失败（预期行为）
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      minimum-idle: ${DB_POOL_MIN:5}
+      connection-timeout: 5000
+
+logging:
+  level:
+    root: ${LOG_LEVEL:info}
+
+app:
+  cors:
+    # 真实前端来源，逗号分隔，例如：https://admin.example.com,https://h5.example.com
+    # 故意不给默认值：缺失时启动失败，避免生产环境静默拒绝全部跨域请求而难以排查。
+    allowed-origins: ${APP_CORS_ORIGINS}
+    allow-credentials: true
+    max-age: 3600
+
+  # ── JWT 登录令牌配置（JwtProperties 绑定）──
+  jwt:
+    # 必须由环境变量注入至少 32 字节的随机值；仓库里不写任何生产密钥
+    secret: ${APP_JWT_SECRET}
+    expire-minutes: 720
+    header: Authorization
+    token-prefix: "Bearer "
+
+  # ── 初始管理员（SecurityProperties 绑定）──
+  security:
+    # 生产默认不自动建管理员：空库首启若自动建出 admin/admin123，等于后台失守。
+    # 首次上线流程：临时把本行改为 true，并用环境变量 APP_INIT_ADMIN_PASSWORD 注入强口令，
+    # 建完立即改回 false 重启。admin_users 非空时该开关本就不生效（不会重建、不会重置口令）。
+    init-admin-enabled: false
+    # 登录失败限流：同一「账号 + IP」在窗口内失败达到上限后锁定，0 表示关闭
+    login-max-failures: 5
+    login-window-minutes: 5
+
+  # ── 微信公众号网页授权（H5 登录用，WechatProperties 绑定）──
+  # AppSecret 只从环境变量取；未申请公众号时保持 enabled=false，接口会返回明确业务错误。
+  wechat:
+    enabled: ${APP_WECHAT_ENABLED:false}
+    app-id: ${WX_APP_ID:}
+    app-secret: ${WX_APP_SECRET:}
+    api-base-url: https://api.weixin.qq.com
+
+  # ── 短信验证码 ──
+  # 当前仍是演示通道：验证码从 demo-code 取固定值（留空会回退 123456），只是不再回显给前端。
+  # 固定码本身等于已知口令，上线前必须接入真实短信服务商并删除固定码逻辑
+  # （见 SmsCodeService 的 TODO），否则知道 123456 就能登录任意手机号。
+  sms:
+    demo-code: ${APP_SMS_DEMO_CODE:123456}
+    demo-expose: false
