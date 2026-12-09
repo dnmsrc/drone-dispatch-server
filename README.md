@@ -17,9 +17,19 @@
 
 ## 本地运行
 
-前置：JDK 21、Maven 3.9+、MySQL 8.4。
+前置：JDK 21、Maven 3.9+、Docker Desktop（数据库跑在容器里）。
 
-建库与表结构：
+本机原 `D:\environment\mysql` 已移除，开发库统一由容器提供。需要改口令时在本目录建 `.env`（已被 `.gitignore` 忽略）：
+
+```bash
+cd drone-dispatch-server
+docker compose up -d mysql      # 只起数据库；空卷首启执行 docker/mysql/init/01-dump.sql
+mvn spring-boot:run             # 默认 dev profile（读 application-dev.yml），起在 8080 端口
+```
+
+日常开发更省事的是 `dev-server.bat`：先确保 mysql 容器就绪，再以 dev profile 启动后端，Ctrl+C 停止。
+
+不用容器时的备选路径（需自备 MySQL 8.4）：
 
 ```bash
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS drone_dispatch DEFAULT CHARSET utf8mb4;"
@@ -30,9 +40,6 @@ mysql -u root -p drone_dispatch < db/seed-pricing.sql
 ```
 
 （`db/` 下的 `alter-*.sql` 是从旧结构迁移用的，新建库执行 `schema.sql` 即可。）
-
-也可以让 MySQL 跑在容器里（需 Docker Desktop）：在本目录执行 `docker compose up -d`，会自动建库并执行
-`db/schema.sql`，库名 / 账号 / 端口与 `application-dev.yml` 一致；口令覆盖方式见 `docker-compose.yml` 顶部注释。
 
 环境变量一律不入库，缺省值仅供本地开发：
 
@@ -87,3 +94,23 @@ mvn spring-boot:run -Dspring-boot.run.profiles=prod
 
 `drone-dispatch-prototype/mock-server/server.js` 是当前唯一的 API 实现（61 个路由，JSON 文件持久化），
 服务端第一步就是**把这套接口契约接过来**（以原型 mock-server 的路由实现与本仓 `controller` 层为准，内部 PRD 设计文档不随仓库公开），保证 `drone-dispatch-web/`、`drone-dispatch-h5/` 指向真实服务端后行为不变。
+
+## 容器化部署（仅验证部署形态）
+
+日常开发**不要**用这套：后端在本机以 dev profile 跑（见「本地运行」），容器只负责 MySQL。
+
+```bash
+docker compose --profile container up -d --build   # 起 mysql + 后端容器
+docker compose --profile container down
+```
+
+- 默认 `docker compose up -d` **只启动 mysql**；`server` 服务挂在 `container` profile 下，不会被误启。
+- 容器内后端固定 `prod` profile（见 `Dockerfile`），与本机 dev 调试互不干扰；两者都占 8080，不能同时启动。
+- 后端镜像基于本机 `mvn package` 产物（`target/*.jar`），所以 `--build` 前需先打包。
+- 环境变量：整体容器化部署必须注入 `DB_PASSWORD`、`MYSQL_ROOT_PASSWORD`、`APP_JWT_SECRET`、`APP_CORS_ORIGINS`；compose 默认值仅供本地演练。
+
+### 数据库容器
+
+- `mysql:8.4`，宿主 3306（可用 `MYSQL_PORT` 覆盖），卷 `mysql-data`；空卷首启执行 `docker/mysql/init/01-dump.sql`（19 张表 + 种子数据）。
+- 口令变量统一为 `DB_PASSWORD`（MySQL 容器与后端共用），root 口令用 `MYSQL_ROOT_PASSWORD`。
+- 数据持久化：`docker compose down` 不丢，`down -v` 才丢（下次启动会重新初始化）。
