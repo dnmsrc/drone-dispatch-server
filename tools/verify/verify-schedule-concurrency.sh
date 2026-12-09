@@ -33,6 +33,12 @@
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
 
+# 本地回环请求绝不能被环境代理接走。Windows 上 Clash / 系统代理常把 http_proxy 设成
+# 127.0.0.1:7890，curl 连 127.0.0.1:8080 也会走它，代理拿不到上游就回 502 空 body，
+# 现象与「后端挂了」一模一样，极易误判。这里统一清掉代理变量，并给每个 curl 加 --noproxy。
+unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+export NO_PROXY='*' no_proxy='*'
+
 B="${1:-http://127.0.0.1:8080}"
 API="$B/api"
 MYSQL_BIN="${MYSQL_BIN:-mysql}"
@@ -85,7 +91,7 @@ let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
 
 do_anon() {
   local method="$1" path="$2" data="${3:-}"
-  local args=(-s -o "$TMP_BODY" -w '%{http_code}' -X "$method" "$API$path")
+  local args=(--noproxy '*' -s -o "$TMP_BODY" -w '%{http_code}' -X "$method" "$API$path")
   if [ -n "$data" ]; then
     printf '%s' "$data" > "$TMP_JSON"
     args+=(-H 'Content-Type: application/json' --data-binary "@$TMP_JSON")
@@ -96,7 +102,7 @@ do_anon() {
 
 do_call() {
   local method="$1" path="$2" data="${3:-}"
-  local args=(-s -o "$TMP_BODY" -w '%{http_code}' -X "$method" "$API$path")
+  local args=(--noproxy '*' -s -o "$TMP_BODY" -w '%{http_code}' -X "$method" "$API$path")
   if [ -n "$AUTH" ]; then args+=(-H "Authorization: Bearer $AUTH"); fi
   if [ -n "$data" ]; then
     printf '%s' "$data" > "$TMP_JSON"
@@ -121,7 +127,7 @@ do_concurrent() {
     path="${spec%%|*}"; data="${spec#*|}"
     printf '%s' "$data" > "$tmpdir/in.$i"
     (
-      curl -s -o "$tmpdir/out.$i" -w '%{http_code}' -X PUT \
+      curl --noproxy '*' -s -o "$tmpdir/out.$i" -w '%{http_code}' -X PUT \
         -H "Authorization: Bearer $AUTH" -H 'Content-Type: application/json' \
         --data-binary "@$tmpdir/in.$i" "$API$path" > "$tmpdir/code.$i"
     ) &
