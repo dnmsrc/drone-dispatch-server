@@ -8,5 +8,5 @@ package com.skyshow.dispatch.dto;
  * @param expiresInMinutes 有效期（分钟），与配置一致，便于前端安排续期/跳转
  * @param user             当前登录人
  */
-public record LoginResponse(String token, String tokenType, long expiresInMinutes, AdminUserInfo user) {
+public record LoginResponse(String token, String tokenType, long expiresInMinutes, AdminUserVO user) {
 }

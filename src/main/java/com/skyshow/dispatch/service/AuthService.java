@@ -3,7 +3,7 @@ package com.skyshow.dispatch.service;
 import com.skyshow.dispatch.common.BizException;
 import com.skyshow.dispatch.common.UnauthorizedException;
 import com.skyshow.dispatch.config.JwtProperties;
-import com.skyshow.dispatch.dto.AdminUserInfo;
+import com.skyshow.dispatch.dto.AdminUserVO;
 import com.skyshow.dispatch.dto.LoginRequest;
 import com.skyshow.dispatch.dto.LoginResponse;
 import com.skyshow.dispatch.entity.AdminUser;
@@ -74,7 +74,7 @@ public class AuthService {
         LoginUser loginUser = new LoginUser(
                 user.getId(), user.getUsername(), user.getRealName(), user.getRole());
         String token = jwtUtil.generateToken(loginUser);
-        AdminUserInfo info = new AdminUserInfo(
+        AdminUserVO info = new AdminUserVO(
                 user.getId(), user.getUsername(), user.getRealName(), user.getRole());
         return new LoginResponse(token, "Bearer", jwtProperties.getExpireMinutes(), info);
     }
@@ -91,12 +91,12 @@ public class AuthService {
     }
 
     /** 从请求期上下文取当前登录人（由拦截器保证已填充）。 */
-    public AdminUserInfo currentUser() {
+    public AdminUserVO currentUser() {
         LoginUser user = LoginUserHolder.get();
         if (user == null) {
             throw new UnauthorizedException("未登录或登录已失效，请重新登录");
         }
-        return new AdminUserInfo(
+        return new AdminUserVO(
                 user.getAdminId(), user.getUsername(), user.getRealName(), user.getRole());
     }
 

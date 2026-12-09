@@ -1,7 +1,7 @@
 package com.skyshow.dispatch.controller;
 
 import com.skyshow.dispatch.common.Result;
-import com.skyshow.dispatch.dto.AdminUserInfo;
+import com.skyshow.dispatch.dto.AdminUserVO;
 import com.skyshow.dispatch.dto.LoginRequest;
 import com.skyshow.dispatch.dto.LoginResponse;
 import com.skyshow.dispatch.service.AuthService;
@@ -34,7 +34,7 @@ public class AuthController {
 
     /** 查询当前登录人信息（前端刷新页面后恢复登录态用）。 */
     @GetMapping("/me")
-    public Result<AdminUserInfo> me() {
+    public Result<AdminUserVO> me() {
         return Result.success(authService.currentUser());
     }
 
