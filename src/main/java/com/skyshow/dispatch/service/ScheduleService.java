@@ -286,6 +286,11 @@ public class ScheduleService {
      * 休整状态翻回去。独立端点让「改说明」与「改档期状态」互不干扰，返回最新单日视图供前端回填。
      *
      * <p>并发口径：同样在事务内对该日行加排他锁再读写，避免两个端点同时改同一天时互相覆盖。
+     *
+     * <p>「清空说明」不写空行：该日本无覆盖行时直接返回当前视图（沿用全局默认）。
+     * 若照旧先 ensureRow 再判断「有无行」，判断永远为「有」——占位行就是为加锁而建的，
+     * 于是 PUT {} / {"note":""} 会给一个从没配置过的日期落下 closed=0 / slots=NULL / note='' 的行。
+     * 读路径虽然等价，但库里凭空多出无意义行，也让「有无覆盖行」这个判定失真。
      */
     @Transactional
     public ScheduleCellVO saveDayNote(LocalDate date, DayNoteRequest request) {
@@ -294,16 +299,14 @@ public class ScheduleService {
             throw new BusinessException(400, "请求体不能为空");
         }
         String note = InputLimits.optional(request.note(), InputLimits.SCHEDULE_NOTE, "单日说明");
+        // 无覆盖行 + 空说明 = 无事可做：提前返回，避免为了加锁而把空行留在库里
+        if (note.isEmpty() && dayRepository.findByDate(date).isEmpty()) {
+            return getDay(date);
+        }
+        // 走到这里必然要写：非空说明（可能首次建行）或已有行要清空说明。ensureRow 保证有行可锁。
         dayRepository.ensureRow(date);
         ScheduleDay existing = lockDay(date);
-        if (existing == null) {
-            // 从未配置过的日期：只有非空说明才需要建行，否则保持「沿用默认」不建行
-            if (!note.isEmpty()) {
-                dayRepository.upsertDay(date, 0, null, note);
-            }
-        } else {
-            dayRepository.upsertDay(date, isClosed(existing) ? 1 : 0, existing.getSlots(), note);
-        }
+        dayRepository.upsertDay(date, isClosed(existing) ? 1 : 0, existing.getSlots(), note);
         return getDay(date);
     }
 

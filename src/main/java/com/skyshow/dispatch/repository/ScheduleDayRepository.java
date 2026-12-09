@@ -64,8 +64,13 @@ public class ScheduleDayRepository {
      * 与未建行等价，读路径不会因此改变行为。
      */
     public void ensureRow(LocalDate date) {
+        // 用 ON DUPLICATE KEY UPDATE 而非 INSERT IGNORE：只吞「唯一键冲突」这一种预期情况。
+        // INSERT IGNORE 会把重复键以外的错误（如数据截断、非法值）一并降级为 warning，
+        // 这里目前只插常量所以无害，但语义上不该把真实错误静默吞掉。
+        // 自赋值是 MySQL 的 no-op 写法：命中重复键时不影响任何列，仅保证语句成功。
         jdbcTemplate.update(
-                "INSERT IGNORE INTO schedule_days (schedule_date, closed, slots, note) VALUES (?, 0, NULL, NULL)",
+                "INSERT INTO schedule_days (schedule_date, closed, slots, note) VALUES (?, 0, NULL, NULL) "
+                        + "ON DUPLICATE KEY UPDATE schedule_date = schedule_date",
                 date);
     }
 
