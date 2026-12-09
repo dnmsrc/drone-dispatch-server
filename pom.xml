@@ -64,4 +64,23 @@
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- 提供 mvn spring-boot:run 与 mvn package 生成可执行 jar 的能力。
+                 配置默认 profile=dev：本机直接 mvn spring-boot:run 即按开发口径启动；
+                 生产改用 -Dspring-boot.run.profiles=prod，或打包后以
+                 spring.profiles.active=prod 作为启动参数运行。 -->
+            <!-- 注意：XML 注释内不能出现连续两个短横线，写启动参数时请避开。 -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <profiles>
+                        <profile>dev</profile>
+                    </profiles>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>
