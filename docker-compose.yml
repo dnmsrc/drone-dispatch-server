@@ -1,0 +1,55 @@
+# ============================================================
+# 本地开发依赖：MySQL 8.4（版本与 db/schema.sql 标注一致）
+#
+# 用法（在 drone-dispatch-server 目录下执行）：
+#   docker compose up -d            首次启动会自动建库建表
+#   docker compose logs -f mysql    看初始化日志与报错
+#   docker compose down             停止容器（数据保留在命名卷中）
+#   docker compose down -v          连数据卷一起删除（慎用）
+#
+# 与 application-dev.yml 的对齐关系：
+#   库名 drone_dispatch ／ 业务账号 app ／ 默认口令 SkyShow@2026 ／ 端口 3306
+# 需要改口令时，在本目录建一个 .env（已被 .gitignore 忽略，不会入库）：
+#   DB_PASSWORD=改成你的口令
+#   MYSQL_ROOT_PASSWORD=改成你的口令
+# ============================================================
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: drone-dispatch-mysql
+    restart: unless-stopped
+    environment:
+      # root 账号只用于建库与排障，应用连接一律使用下面的业务账号
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-SkyShow@2026}
+      # 建库：schema.sql 只含 DDL，没有 CREATE DATABASE / USE，
+      # 依赖这一项让初始化脚本在 drone_dispatch 库里执行
+      MYSQL_DATABASE: drone_dispatch
+      # 业务账号，对应 application-dev.yml 的 spring.datasource.username=app
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${DB_PASSWORD:-SkyShow@2026}
+      TZ: Asia/Shanghai
+    ports:
+      # 宿主端口可用 MYSQL_PORT 覆盖，避免与本机已装的 MySQL 抢 3306
+      - "${MYSQL_PORT:-3306}:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      # 固定东八区，和 JDBC URL 的 serverTimezone=Asia/Shanghai 保持一致
+      - --default-time-zone=+08:00
+    volumes:
+      # 数据持久化：docker compose down 不丢，down -v 才丢
+      - mysql-data:/var/lib/mysql
+      # 首次创建数据卷时执行一次 DDL；脚本本身 IF NOT EXISTS，可重复执行
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      # $$ 交给容器内 shell 展开，读取容器自己的 MYSQL_ROOT_PASSWORD
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  mysql-data:
+    name: drone-dispatch-mysql-data
