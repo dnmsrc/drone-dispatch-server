@@ -70,7 +70,10 @@ section() { printf '\n\033[36m── %s ──\033[0m\n' "$1"; }
 
 assert_code() {
   local name="$1" want_http="$2" want_code="$3" got_code
-  got_code=$(printf '%s' "$BODY" | sed -n 's/.*"code":\(-\?\{0,1\}[0-9]\{1,\}\).*/\1/p' | head -n1)
+  # 用 node 解析而不是 sed：BRE 的量词写法在 GNU/BSD/不同发行版之间不兼容
+  # （`\?\{0,1\}` 在严格引擎上会报 Invalid preceding regular expression），
+  # 而 node 已是本脚本解析 token 的依赖，这里同源，不引入新的环境假设。
+  got_code=$(printf '%s' "$BODY" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const v=JSON.parse(s).code;console.log(v===undefined||v===null?"":String(v))}catch(e){console.log("")}})')
   if [ "$HCODE" = "$want_http" ] && [ "$got_code" = "$want_code" ]; then
     ok "$name"
   else
@@ -146,6 +149,20 @@ do_concurrent() {
 sql() {
   "$MYSQL_BIN" -u"$DB_USER" -p"$DB_PASSWORD" --default-character-set=utf8mb4 -N -B "$DB_NAME" 2>/dev/null <<<"$1"
 }
+
+# DB 自检：先确认 mysql 客户端链路真的可用。缺这一步时，docker/mysql 任何一环不可用
+# 都会让所有「库内实际值」静默为空，表现为一大片「实际为空」的假失败，极难定位。
+db_selftest() {
+  local out
+  if ! out=$("$MYSQL_BIN" -u"$DB_USER" -p"$DB_PASSWORD" -N -B -e 'SELECT 1' 2>&1); then
+    printf '\n[DB 自检失败] 无法通过 %s 查询数据库，后续库内断言会全部失真，先停。\n' "$MYSQL_BIN" >&2
+    printf '%s\n' "$out" | tail -6 >&2
+    printf '排查：1) Docker Desktop 是否启动；2) 容器是否在跑：docker ps | grep mysql；\n' >&2
+    printf '      3) 手动验证：bash tools/verify/mysql-docker.sh -uapp -p%s -N -B drone_dispatch -e "SELECT 1"\n' "$DB_PASSWORD" >&2
+    exit 1
+  fi
+}
+db_selftest
 
 cleanup() {
   sql "DELETE FROM schedule_days WHERE schedule_date IN ('$D1','$D2','$D3','$D4','$D5');"

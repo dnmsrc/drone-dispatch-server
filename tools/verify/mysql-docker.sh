@@ -6,7 +6,11 @@
 # 容器名可用 MYSQL_CONTAINER 覆盖（默认 drone-dispatch-mysql）。
 set -euo pipefail
 
-export PATH="/d/environment/docker/resources/bin:${PATH}"
+# docker CLI 通常不在 PATH（Docker Desktop 默认装在这里）。同时兼容 Git Bash 的 /d
+# 与 WSL 的 /mnt/d 两种挂载路径，避免换一个 bash 就找不到 docker。
+for _d in /d/environment/docker/resources/bin /mnt/d/environment/docker/resources/bin; do
+  if [ -d "$_d" ]; then export PATH="$_d:${PATH}"; fi
+done
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "mysql-docker.sh: docker CLI 未找到，请确认 Docker Desktop 已启动" >&2
