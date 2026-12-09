@@ -1,14 +1,13 @@
 package com.skyshow.dispatch.controller;
 
-import com.skyshow.dispatch.service.HealthService;
-import com.skyshow.dispatch.common.Result;
 import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.Result;
+import com.skyshow.dispatch.dto.HealthVO;
+import com.skyshow.dispatch.service.HealthService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 @RestController
 public class HealthController {
@@ -20,12 +19,11 @@ public class HealthController {
     }
 
     @GetMapping("/api/health")
-    public Result<Map<String, Object>> health() {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", "ok");
-        body.put("db", healthService.databaseIsAlive() ? "connected" : "unknown");
-        body.put("time", LocalDateTime.now().toString());
-        return Result.success(body);
+    public Result<HealthVO> health() {
+        return Result.success(new HealthVO(
+                "ok",
+                healthService.databaseIsAlive() ? "connected" : "unknown",
+                LocalDateTime.now().toString()));
     }
 
     @GetMapping("/api/demo/error")
