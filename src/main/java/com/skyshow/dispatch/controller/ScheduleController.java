@@ -1,6 +1,7 @@
 package com.skyshow.dispatch.controller;
 
 import com.skyshow.dispatch.common.BusinessException;
+import com.skyshow.dispatch.common.Dates;
 import com.skyshow.dispatch.common.Result;
 import com.skyshow.dispatch.dto.schedule.DayClosedRequest;
 import com.skyshow.dispatch.dto.schedule.DayNoteRequest;
@@ -73,7 +74,7 @@ public class ScheduleController {
     /** ④ 单日详情（管理端） */
     @GetMapping("/days/{date}")
     public Result<ScheduleCellVO> dayDetail(@PathVariable String date) {
-        return Result.success(scheduleService.getDay(ScheduleService.parseDate(date)));
+        return Result.success(scheduleService.getDay(Dates.parseDate(date)));
     }
 
     /** ⑤ 配置单日时段（仅 ADMIN；slots 传 null 恢复默认、空数组=不接单）；
@@ -81,14 +82,14 @@ public class ScheduleController {
     @PutMapping("/days/{date}/slots")
     public Result<SaveSlotsResult> saveDaySlots(@PathVariable String date,
                                                 @RequestBody DaySlotsRequest request) {
-        return Result.success(scheduleService.saveDaySlots(ScheduleService.parseDate(date), request));
+        return Result.success(scheduleService.saveDaySlots(Dates.parseDate(date), request));
     }
 
     /** ⑥ 设置 / 取消休整日（仅 ADMIN；该日已有订单时 400 拒绝） */
     @PutMapping("/days/{date}/closed")
     public Result<Void> setClosed(@PathVariable String date,
                                   @RequestBody DayClosedRequest request) {
-        scheduleService.setClosed(ScheduleService.parseDate(date), request);
+        scheduleService.setClosed(Dates.parseDate(date), request);
         return Result.success(null);
     }
 
@@ -96,7 +97,7 @@ public class ScheduleController {
     @PutMapping("/days/{date}/note")
     public Result<ScheduleCellVO> saveDayNote(@PathVariable String date,
                                               @RequestBody DayNoteRequest request) {
-        return Result.success(scheduleService.saveDayNote(ScheduleService.parseDate(date), request));
+        return Result.success(scheduleService.saveDayNote(Dates.parseDate(date), request));
     }
 
     /* ═══════════════════ H5：匿名只读 ═══════════════════ */
@@ -106,6 +107,6 @@ public class ScheduleController {
     public Result<PublicScheduleMonthVO> publicMonth(@RequestParam String from,
                                                      @RequestParam String to) {
         return Result.success(scheduleService.getPublicMonth(
-                ScheduleService.parseDate(from), ScheduleService.parseDate(to)));
+                Dates.parseDate(from), Dates.parseDate(to)));
     }
 }

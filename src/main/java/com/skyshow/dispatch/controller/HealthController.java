@@ -1,6 +1,5 @@
 package com.skyshow.dispatch.controller;
 
-import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.Result;
 import com.skyshow.dispatch.dto.HealthVO;
 import com.skyshow.dispatch.service.HealthService;
@@ -24,10 +23,5 @@ public class HealthController {
                 "ok",
                 healthService.databaseIsAlive() ? "connected" : "unknown",
                 LocalDateTime.now().toString()));
-    }
-
-    @GetMapping("/api/demo/error")
-    public Result<Void> demoError() {
-        throw new BusinessException(400, "演示：这是一个业务异常");
     }
 }

@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
+
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -478,15 +478,6 @@ public class ScheduleService {
     }
 
     /* ═══════════════════ 工具 ═══════════════════ */
-
-    /** 解析 YYYY-MM-DD，非法统一 400 */
-    public static LocalDate parseDate(String date) {
-        try {
-            return LocalDate.parse(date, DATE_FMT);
-        } catch (DateTimeParseException | NullPointerException e) {
-            throw new BusinessException(400, "日期格式错误，应为 YYYY-MM-DD");
-        }
-    }
 
     private String trimToEmpty(String s, String fallback) {
         if (s != null) {

@@ -1,19 +1,18 @@
 package com.skyshow.dispatch.service;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.skyshow.dispatch.repository.HealthRepository;
 import org.springframework.stereotype.Service;
 
 @Service
 public class HealthService {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final HealthRepository healthRepository;
 
-    public HealthService(JdbcTemplate jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public HealthService(HealthRepository healthRepository) {
+        this.healthRepository = healthRepository;
     }
 
     public boolean databaseIsAlive() {
-        Integer one = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
-        return one != null && one == 1;
+        return healthRepository.ping();
     }
 }
