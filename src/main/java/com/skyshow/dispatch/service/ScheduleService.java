@@ -38,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.TreeSet;
 
 /**
@@ -327,11 +328,13 @@ public class ScheduleService {
 
     /** 该日各时段的有效订单数（slot → 订单数），口径同 countBookedSlot */
     private Map<String, Integer> bookedCounts(LocalDate date) {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        for (ScheduleDayRepository.BookedSlotCount c : dayRepository.listBookedCounts(date, date)) {
-            counts.put(c.slot(), c.count());
-        }
-        return counts;
+        // 同一时段理论上只有一行；万一重复，按「后到覆盖」保留，与原 put 循环语义一致
+        return dayRepository.listBookedCounts(date, date).stream()
+                .collect(Collectors.toMap(
+                        ScheduleDayRepository.BookedSlotCount::slot,
+                        ScheduleDayRepository.BookedSlotCount::count,
+                        (previous, current) -> current,
+                        LinkedHashMap::new));
     }
 
     /**

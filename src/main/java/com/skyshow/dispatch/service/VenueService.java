@@ -63,11 +63,9 @@ public class VenueService {
      * 管理端另走 {@link #listVenues()}，那里必须看得到停用项才能重新启用。
      */
     public VenuePublicListVO listPublicVenues() {
-        List<Venue> venues = venueRepository.findEnabledVenues();
-        List<VenuePublicVO> list = new ArrayList<>(venues.size());
-        for (Venue v : venues) {
-            list.add(toPublicVO(v));
-        }
+        List<VenuePublicVO> list = venueRepository.findEnabledVenues().stream()
+                .map(this::toPublicVO)
+                .toList();
         return new VenuePublicListVO(list);
     }
 

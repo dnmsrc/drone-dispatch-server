@@ -89,11 +89,7 @@ public class PricingService {
 
     /** 全部分组的管理端视图（含停用项），按固定分组顺序返回；每组带分组总闸 enabled */
     public List<PricingGroupVO> listAllGroups() {
-        List<PricingGroupVO> result = new ArrayList<>();
-        for (String group : GROUP_ORDER) {
-            result.add(toGroupVO(group));
-        }
-        return result;
+        return GROUP_ORDER.stream().map(this::toGroupVO).toList();
     }
 
     /** 单个分组的管理端视图（含停用项与分组总闸状态） */
@@ -111,11 +107,9 @@ public class PricingService {
 
     /** H5 组状态视图：按固定顺序返回五组总闸，供 H5 决定哪些组需要进一步请求 */
     public List<GroupStatusVO> listGroupStatus() {
-        List<GroupStatusVO> result = new ArrayList<>();
-        for (String group : GROUP_ORDER) {
-            result.add(new GroupStatusVO(group, isGroupEnabled(group)));
-        }
-        return result;
+        return GROUP_ORDER.stream()
+                .map(group -> new GroupStatusVO(group, isGroupEnabled(group)))
+                .toList();
     }
 
     /** 改分组总闸（仅 ADMIN）；只写 sys_config 布尔键，不触碰 pricing_rule 各行 status */
