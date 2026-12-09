@@ -30,8 +30,8 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // 业务异常：用异常自己携带的 code 和提示（HTTP 状态仍为 200，业务结果看 body.code）
-    @ExceptionHandler(BizException.class)
-    public Result<Void> handleBiz(BizException e) {
+    @ExceptionHandler(BusinessException.class)
+    public Result<Void> handleBusiness(BusinessException e) {
         return Result.error(e.getCode(), e.getMessage());
     }
 

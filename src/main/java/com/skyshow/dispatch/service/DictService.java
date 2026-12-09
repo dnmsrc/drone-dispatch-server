@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.service;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.dto.dict.DictItemSaveRequest;
 import com.skyshow.dispatch.dto.dict.DictItemVO;
@@ -55,14 +55,14 @@ public class DictService {
     public void createType(DictTypeCreateRequest request) {
         requireAdmin();
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         String code = trim(request.dictCode());
         if (!DICT_CODE_PATTERN.matcher(code).matches()) {
-            throw new BizException(400, "类型标识需为小写字母开头的英文/数字/下划线（2-32 位）");
+            throw new BusinessException(400, "类型标识需为小写字母开头的英文/数字/下划线（2-32 位）");
         }
         if (dictRepository.existsByCode(code)) {
-            throw new BizException(400, "类型标识已存在");
+            throw new BusinessException(400, "类型标识已存在");
         }
         String name = requireName(request.dictName());
 
@@ -81,7 +81,7 @@ public class DictService {
         requireAdmin();
         SysDict dict = requireType(dictCode);
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         String name = requireName(request.dictName());
         // sort 为空则保持原值；显式传入则校验后更新（dict_code 仍不可改）
@@ -96,7 +96,7 @@ public class DictService {
         requireAdmin();
         SysDict dict = requireType(dictCode);
         if (dict.getSystemFlag() != null && dict.getSystemFlag() == 1) {
-            throw new BizException(400, "系统内置字典被业务引用，不可删除（可停用或修改字典项）");
+            throw new BusinessException(400, "系统内置字典被业务引用，不可删除（可停用或修改字典项）");
         }
         // 先删子项解除外键 fk_item_dict，再删类型；同事务保证两者一起成功或一起回滚
         itemRepository.deleteByDictCode(dict.getDictCode());
@@ -127,11 +127,11 @@ public class DictService {
         requireAdmin();
         SysDict dict = requireType(dictCode);
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         String key = requireKey(request.itemKey());
         if (itemRepository.existsKey(dict.getDictCode(), key, null)) {
-            throw new BizException(400, "键「" + key + "」已存在");
+            throw new BusinessException(400, "键「" + key + "」已存在");
         }
         String label = requireLabel(request.itemLabel());
 
@@ -154,13 +154,13 @@ public class DictService {
         // 归属校验：必须拿路径上的 dictCode 找项，否则可借 A 类型的路径改 B 类型的字典项
         SysDictItem item = requireItemOfType(dict.getDictCode(), id);
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         String key = requireKey(request.itemKey());
         // 改键时仍须同类型唯一（排除自身）
         if (!key.equals(item.getItemKey())
                 && itemRepository.existsKey(dictCode, key, id)) {
-            throw new BizException(400, "键「" + key + "」已存在");
+            throw new BusinessException(400, "键「" + key + "」已存在");
         }
         String label = requireLabel(request.itemLabel());
 
@@ -190,9 +190,9 @@ public class DictService {
      */
     private SysDictItem requireItemOfType(String dictCode, Long id) {
         SysDictItem item = itemRepository.findById(id)
-                .orElseThrow(() -> new BizException(404, "字典项不存在"));
+                .orElseThrow(() -> new BusinessException(404, "字典项不存在"));
         if (!dictCode.equals(item.getDictCode())) {
-            throw new BizException(404, "字典项不存在");
+            throw new BusinessException(404, "字典项不存在");
         }
         return item;
     }
@@ -203,17 +203,17 @@ public class DictService {
     private void requireAdmin() {
         LoginUser user = LoginUserHolder.get();
         if (user == null) {
-            throw new BizException(401, "未登录或登录已失效，请重新登录");
+            throw new BusinessException(401, "未登录或登录已失效，请重新登录");
         }
         if (!ROLE_ADMIN.equals(user.getRole())) {
-            throw new BizException(403, "无权限：仅管理员可修改字典配置");
+            throw new BusinessException(403, "无权限：仅管理员可修改字典配置");
         }
     }
 
     /** 类型必须存在，否则 404 */
     private SysDict requireType(String dictCode) {
         return dictRepository.findByCode(trim(dictCode))
-                .orElseThrow(() -> new BizException(404, "字典类型不存在"));
+                .orElseThrow(() -> new BusinessException(404, "字典类型不存在"));
     }
 
     /** 类型名：必填且 ≤32 字（sys_dict.dict_name VARCHAR(32)） */
@@ -244,7 +244,7 @@ public class DictService {
     /** 排序号必须为非负整数（前端输入框限定 1-999，后端兜底拒绝负数） */
     private Integer requireSort(Integer sort) {
         if (sort == null || sort < 0) {
-            throw new BizException(400, "排序号需为不小于 0 的整数");
+            throw new BusinessException(400, "排序号需为不小于 0 的整数");
         }
         return sort;
     }

@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.service;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.config.WechatProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -84,7 +84,7 @@ public class WechatClient {
     /**
      * 用网页授权 code 换 openid（snsapi_base / snsapi_userinfo 通用）。
      *
-     * @throws BizException 服务端未配置微信、微信返回 errcode、网络失败等
+     * @throws BusinessException 服务端未配置微信、微信返回 errcode、网络失败等
      */
     public WechatToken exchangeCode(String code) {
         requireConfigured();
@@ -99,7 +99,7 @@ public class WechatClient {
         String accessToken = text(body.get("access_token"));
         if (openid.isEmpty() || accessToken.isEmpty()) {
             // 走到这里说明微信返回 200 但结构不符合预期，按授权失败处理，不猜默认值
-            throw new BizException(40001, "微信授权返回数据不完整（缺少 openid/access_token），请重新发起微信授权");
+            throw new BusinessException(40001, "微信授权返回数据不完整（缺少 openid/access_token），请重新发起微信授权");
         }
         return new WechatToken(openid, accessToken);
     }
@@ -110,7 +110,7 @@ public class WechatClient {
      * <p>这是「补资料」而不是「登录」：snsapi_base 静默授权拿不到昵称头像，用户必须在
      * 「我的」里主动再授权一次（微信这一档才会真的弹授权框）。
      *
-     * @throws BizException access_token 失效、微信返回 errcode 等
+     * @throws BusinessException access_token 失效、微信返回 errcode 等
      */
     public WechatProfile fetchUserInfo(String accessToken, String openid) {
         requireConfigured();
@@ -123,7 +123,7 @@ public class WechatClient {
         if (!returnedOpenid.isEmpty() && !returnedOpenid.equals(openid)) {
             // 拿到的资料不属于当前授权身份：宁可失败，也不能把别人的昵称头像回填到本账号
             log.warn("微信 userinfo 返回的 openid 与授权身份不一致，已拒绝回填");
-            throw new BizException(40001, "微信资料与当前授权身份不一致，请重新发起微信授权");
+            throw new BusinessException(40001, "微信资料与当前授权身份不一致，请重新发起微信授权");
         }
         return new WechatProfile(openid, text(body.get("nickname")), text(body.get("headimgurl")));
     }
@@ -131,11 +131,11 @@ public class WechatClient {
     /** 配置闸门：未开启 / 未配置时给出明确业务错误，绝不带着空 appid/secret 去请求微信。 */
     private void requireConfigured() {
         if (!wechatProperties.isEnabled()) {
-            throw new BizException(500,
+            throw new BusinessException(500,
                     "服务端未开启微信登录（app.wechat.enabled=false），演示阶段请使用手机号验证码通道");
         }
         if (isBlank(wechatProperties.getAppId()) || isBlank(wechatProperties.getAppSecret())) {
-            throw new BizException(500,
+            throw new BusinessException(500,
                     "服务端未配置微信 AppID/AppSecret（环境变量 WX_APP_ID / WX_APP_SECRET），暂时无法使用微信授权");
         }
     }
@@ -150,13 +150,13 @@ public class WechatClient {
             // HTTP 200 + body.errcode，不能因为响应头奇怪就当成功）。
             byte[] raw = restClient.get().uri(url, uriVariables).retrieve().body(byte[].class);
             if (raw == null || raw.length == 0) {
-                throw new BizException(500, "微信接口返回为空，请稍后再试");
+                throw new BusinessException(500, "微信接口返回为空，请稍后再试");
             }
             return new String(raw, StandardCharsets.UTF_8);
         } catch (RestClientException e) {
             // 日志只打路径模板（含 {code} 占位符），不会把 secret / code 明文落盘
             log.error("调用微信接口失败 path={}：{}", pathAndQueryTemplate, e.getMessage());
-            throw new BizException(500, "调用微信接口失败，请稍后再试");
+            throw new BusinessException(500, "调用微信接口失败，请稍后再试");
         }
     }
 
@@ -167,7 +167,7 @@ public class WechatClient {
             return (Map<String, Object>) jsonMapper.readValue(raw, Map.class);
         } catch (JacksonException e) {
             log.error("微信接口返回非 JSON：{}", raw);
-            throw new BizException(500, "微信接口返回格式异常，请稍后再试");
+            throw new BusinessException(500, "微信接口返回格式异常，请稍后再试");
         }
     }
 
@@ -190,16 +190,16 @@ public class WechatClient {
 
         if (errcode == ERR_INVALID_APPID || errcode == ERR_INVALID_SECRET
                 || errcode == ERR_INVALID_APPID_SECRET) {
-            throw new BizException(500,
+            throw new BusinessException(500,
                     "微信 AppID/AppSecret 配置不正确（errcode=" + errcode + "），请联系管理员");
         }
         if (errcode == ERR_INVALID_CODE || errcode == ERR_CODE_USED
                 || errcode == ERR_ACCESS_TOKEN_EXPIRED || errcode == ERR_ACCESS_TOKEN_INVALID) {
             // code 一次性且 5 分钟过期；access_token 默认 2 小时有效，过期后需要重新授权
-            throw new BizException(40001,
+            throw new BusinessException(40001,
                     "微信授权已失效或已被使用，请重新发起微信授权（errcode=" + errcode + "）");
         }
-        throw new BizException(40001, "微信授权失败（errcode=" + errcode + "）："
+        throw new BusinessException(40001, "微信授权失败（errcode=" + errcode + "）："
                 + (errmsg.isEmpty() ? "请重新发起微信授权" : errmsg));
     }
 

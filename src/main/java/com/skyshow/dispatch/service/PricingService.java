@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.service;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.ConfigKeys;
 import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.dto.pricing.CustomFeeRequest;
@@ -117,7 +117,7 @@ public class PricingService {
         requireAdmin();
         requireGroup(group);
         if (request == null || request.enabled() == null) {
-            throw new BizException(400, "enabled 不能为空（true/false）");
+            throw new BusinessException(400, "enabled 不能为空（true/false）");
         }
         // sys_config 布尔统一存 JSON true/false（String.valueOf 落库即 JSON 布尔）
         configRepository.upsertValue(GROUP_ENABLED_KEYS.get(group), String.valueOf(request.enabled()));
@@ -133,7 +133,7 @@ public class PricingService {
         requireAdmin();
         requireGroup(group);
         if (request == null || request.items() == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
 
         // 1) 先在内存里把整组规则构建并校验完，任何一行不合法都直接抛错，不碰数据库
@@ -144,7 +144,7 @@ public class PricingService {
             String key = InputLimits.require(item.itemKey(), InputLimits.PRICING_ITEM_KEY, "计价键");
             String label = InputLimits.require(item.itemLabel(), InputLimits.PRICING_ITEM_LABEL, "计价文案");
             if (!seenKeys.add(key)) {
-                throw new BizException(400, "组内键「" + key + "」重复");
+                throw new BusinessException(400, "组内键「" + key + "」重复");
             }
             // 按分组校验业务语义（架次数/分钟数必须正整数、退款比例 0-1 等）。
             // 只靠管理端控件限制挡不住脚本直调：一个非法 key 就能让 H5 公开计价接口整页 500。
@@ -172,16 +172,16 @@ public class PricingService {
     public void updateRule(Long id, PricingRuleUpdateRequest request) {
         requireAdmin();
         PricingRule rule = ruleRepository.findById(id)
-                .orElseThrow(() -> new BizException(404, "计价规则不存在"));
+                .orElseThrow(() -> new BusinessException(404, "计价规则不存在"));
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
 
         if (request.itemKey() != null) {
             String key = InputLimits.require(request.itemKey(), InputLimits.PRICING_ITEM_KEY, "计价键");
             if (!key.equals(rule.getItemKey())
                     && ruleRepository.existsKey(rule.getGroupCode(), key, id)) {
-                throw new BizException(400, "键「" + key + "」在该分组已存在");
+                throw new BusinessException(400, "键「" + key + "」在该分组已存在");
             }
             rule.setItemKey(key);
         }
@@ -197,7 +197,7 @@ public class PricingService {
         }
         if (request.sort() != null) {
             if (request.sort() < 0) {
-                throw new BizException(400, "排序号需为不小于 0 的整数");
+                throw new BusinessException(400, "排序号需为不小于 0 的整数");
             }
             rule.setSort(request.sort());
         }
@@ -223,7 +223,7 @@ public class PricingService {
     public void saveCustomFees(CustomFeeRequest request) {
         requireAdmin();
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         if (request.customTextPrice() != null) {
             configRepository.upsertValue(ConfigKeys.PRICING_CUSTOM_TEXT,
@@ -293,23 +293,23 @@ public class PricingService {
     private void requireAdmin() {
         LoginUser user = LoginUserHolder.get();
         if (user == null) {
-            throw new BizException(401, "未登录或登录已失效，请重新登录");
+            throw new BusinessException(401, "未登录或登录已失效，请重新登录");
         }
         if (!ROLE_ADMIN.equals(user.getRole())) {
-            throw new BizException(403, "无权限：仅管理员可修改计价规则");
+            throw new BusinessException(403, "无权限：仅管理员可修改计价规则");
         }
     }
 
     /** 分组必须在白名单内，否则 400 */
     private void requireGroup(String group) {
         if (group == null || !GROUPS.contains(group)) {
-            throw new BizException(400, "非法的计价分组：" + group);
+            throw new BusinessException(400, "非法的计价分组：" + group);
         }
     }
 
     private BigDecimal checkCustomFee(BigDecimal value, String field) {
         if (value.signum() < 0 || value.compareTo(CUSTOM_FEE_MAX) > 0) {
-            throw new BizException(400, field + "需在 0-100000 之间");
+            throw new BusinessException(400, field + "需在 0-100000 之间");
         }
         return value;
     }
@@ -396,25 +396,25 @@ public class PricingService {
                 Integer hours = tryParseIntKey(key);
                 requireIntKey(hours != null && hours >= 0, key, "退款小时下限需为不小于 0 的整数");
                 if (!isRatio(value)) {
-                    throw new BizException(400, "退款比例需在 0-1 之间（当前「" + value.toPlainString() + "」）");
+                    throw new BusinessException(400, "退款比例需在 0-1 之间（当前「" + value.toPlainString() + "」）");
                 }
             }
             case "addon" -> requireNonNegative(value, "附加服务价格");
             case GROUP_PATTERN -> value = BigDecimal.ZERO;
-            default -> throw new BizException(400, "非法的计价分组：" + group);
+            default -> throw new BusinessException(400, "非法的计价分组：" + group);
         }
         return value;
     }
 
     private void requireIntKey(boolean valid, String key, String message) {
         if (!valid) {
-            throw new BizException(400, message + "（当前「" + trim(key) + "」）");
+            throw new BusinessException(400, message + "（当前「" + trim(key) + "」）");
         }
     }
 
     private void requireNonNegative(BigDecimal value, String field) {
         if (value.signum() < 0) {
-            throw new BizException(400, field + "不能为负数（当前「" + value.toPlainString() + "」）");
+            throw new BusinessException(400, field + "不能为负数（当前「" + value.toPlainString() + "」）");
         }
     }
 

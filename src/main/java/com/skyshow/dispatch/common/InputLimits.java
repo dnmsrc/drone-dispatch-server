@@ -66,10 +66,10 @@ public final class InputLimits {
     public static String require(String value, int max, String field) {
         String v = value == null ? "" : value.trim();
         if (v.isEmpty()) {
-            throw new BizException(400, "请填写" + field);
+            throw new BusinessException(400, "请填写" + field);
         }
         if (v.length() > max) {
-            throw new BizException(400, field + "不能超过 " + max + " 个字符（当前 " + v.length() + " 个）");
+            throw new BusinessException(400, field + "不能超过 " + max + " 个字符（当前 " + v.length() + " 个）");
         }
         return v;
     }
@@ -82,7 +82,7 @@ public final class InputLimits {
     public static String optional(String value, int max, String field) {
         String v = value == null ? "" : value.trim();
         if (v.length() > max) {
-            throw new BizException(400, field + "不能超过 " + max + " 个字符（当前 " + v.length() + " 个）");
+            throw new BusinessException(400, field + "不能超过 " + max + " 个字符（当前 " + v.length() + " 个）");
         }
         return v;
     }

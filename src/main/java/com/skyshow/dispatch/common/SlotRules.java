@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.common;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -47,13 +47,13 @@ public final class SlotRules {
      */
     public static List<String> normalizeList(List<String> rawSlots) {
         if (rawSlots == null || rawSlots.isEmpty()) {
-            throw new BizException(400, "默认接单时段不能为空");
+            throw new BusinessException(400, "默认接单时段不能为空");
         }
         Set<String> dedup = new LinkedHashSet<>();
         for (String raw : rawSlots) {
             String slot = normalize(raw);
             if (slot == null) {
-                throw new BizException(400,
+                throw new BusinessException(400,
                         "时段「" + raw + "」格式不正确：时段为整点区间，如 19:00-20:00");
             }
             dedup.add(slot);
@@ -62,11 +62,11 @@ public final class SlotRules {
         slots.sort(String::compareTo);
 
         if (slots.size() > MAX_SLOTS_PER_DAY) {
-            throw new BizException(400, "默认接单时段最多 " + MAX_SLOTS_PER_DAY + " 段");
+            throw new BusinessException(400, "默认接单时段最多 " + MAX_SLOTS_PER_DAY + " 段");
         }
         List<String> overlap = findOverlap(slots);
         if (overlap != null) {
-            throw new BizException(400,
+            throw new BusinessException(400,
                     "默认时段「" + overlap.get(0) + "」与「" + overlap.get(1)
                             + "」重叠：同一时间只能接一单，请改成不重叠的区间");
         }

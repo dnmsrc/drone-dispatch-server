@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.service;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.common.VenueCodes;
 import com.skyshow.dispatch.dto.venue.VenueCreateRequest;
@@ -72,7 +72,7 @@ public class VenueService {
     /** 查询单个场地详情；不存在或已删除统一按 404 抛出 */
     public Venue getVenueDetail(Long id) {
         return venueRepository.findById(id)
-                .orElseThrow(() -> new BizException(404, "场地不存在或已删除"));
+                .orElseThrow(() -> new BusinessException(404, "场地不存在或已删除"));
     }
 
     /* ═══════════════════ 写入 ═══════════════════ */
@@ -145,7 +145,7 @@ public class VenueService {
     public void updateVenue(Long id, VenueUpdateRequest request) {
         // 1. 存在性校验：id 不存在 / 已软删都拦下，避免静默更新 0 行
         Venue venue = venueRepository.findById(id)
-                .orElseThrow(() -> new BizException(404, "场地不存在或已删除"));
+                .orElseThrow(() -> new BusinessException(404, "场地不存在或已删除"));
 
         // 2. 基础字段全量校验，规则与新增保持一致（长度对齐 DB 列宽）
         String name = InputLimits.require(request.name(), InputLimits.VENUE_NAME, "场地名称");
@@ -153,7 +153,7 @@ public class VenueService {
         validateCoordinates(request.lng(), request.lat());
         // 编辑表单的启用开关必传：缺失即视为非法请求，避免把启用态静默置空
         if (request.enabled() == null) {
-            throw new BizException(400, "启用状态不能为空");
+            throw new BusinessException(400, "启用状态不能为空");
         }
 
         venue.setName(name);
@@ -264,17 +264,17 @@ public class VenueService {
      */
     public void updateEnabled(Long id, Boolean enabled) {
         if (enabled == null) {
-            throw new BizException(400, "启用状态不能为空（true/false）");
+            throw new BusinessException(400, "启用状态不能为空（true/false）");
         }
         venueRepository.findById(id)
-                .orElseThrow(() -> new BizException(404, "场地不存在或已删除"));
+                .orElseThrow(() -> new BusinessException(404, "场地不存在或已删除"));
         venueRepository.updateEnabled(id, toEnabledFlag(enabled));
     }
 
     /** 软删除场地：不存在 / 已删除返回 404，成功无返回体 */
     public void deleteVenue(Long id) {
         venueRepository.findById(id)
-                .orElseThrow(() -> new BizException(404, "场地不存在或已删除"));
+                .orElseThrow(() -> new BusinessException(404, "场地不存在或已删除"));
         venueRepository.softDeleteById(id);
     }
 
@@ -390,7 +390,7 @@ public class VenueService {
         // 有效期早于生效日期没有任何业务解释，几乎一定是录错（把两个输入框填反了）
         if (v.getMeasuredAt() != null && v.getValidUntil() != null
                 && v.getValidUntil().isBefore(v.getMeasuredAt())) {
-            throw new BizException(400, "有效期（valid_until）不能早于实测/生效日期（measured_at）");
+            throw new BusinessException(400, "有效期（valid_until）不能早于实测/生效日期（measured_at）");
         }
 
         // 已实测（virtual=0）的场地必须把物理条件补齐：这些列是 H5 容量/判定的输入，
@@ -425,7 +425,7 @@ public class VenueService {
             missing.add("场地硬上限（maxDronesCap）");
         }
         if (!missing.isEmpty()) {
-            throw new BizException(400, "已实测场地（virtual=false）需补齐：" + String.join("、", missing)
+            throw new BusinessException(400, "已实测场地（virtual=false）需补齐：" + String.join("、", missing)
                     + "；暂未实测请把 virtual 设为 true");
         }
     }
@@ -436,7 +436,7 @@ public class VenueService {
             return;
         }
         if (!allowed.contains(value)) {
-            throw new BizException(400, field + "取值非法：「" + value + "」，可选 "
+            throw new BusinessException(400, field + "取值非法：「" + value + "」，可选 "
                     + String.join(" / ", allowed.stream().sorted().toList()));
         }
     }
@@ -447,7 +447,7 @@ public class VenueService {
             return;
         }
         if (value < min || value > max) {
-            throw new BizException(400, field + "需在 " + min + " ~ " + max + " 之间（当前 " + value + "）");
+            throw new BusinessException(400, field + "需在 " + min + " ~ " + max + " 之间（当前 " + value + "）");
         }
     }
 
@@ -457,7 +457,7 @@ public class VenueService {
             return;
         }
         if (value.compareTo(min) < 0 || value.compareTo(max) > 0) {
-            throw new BizException(400, field + "需在 " + min.toPlainString() + " ~ "
+            throw new BusinessException(400, field + "需在 " + min.toPlainString() + " ~ "
                     + max.toPlainString() + " 之间（当前 " + value.toPlainString() + "）");
         }
     }
@@ -486,13 +486,13 @@ public class VenueService {
             return;
         }
         if (lng == null || lat == null) {
-            throw new BizException(400, "经度和纬度需同时填写或同时留空");
+            throw new BusinessException(400, "经度和纬度需同时填写或同时留空");
         }
         if (lng.compareTo(LNG_MIN) < 0 || lng.compareTo(LNG_MAX) > 0) {
-            throw new BizException(400, "经度需在 -180 ~ 180 之间（当前 " + lng.toPlainString() + "）");
+            throw new BusinessException(400, "经度需在 -180 ~ 180 之间（当前 " + lng.toPlainString() + "）");
         }
         if (lat.compareTo(LAT_MIN) < 0 || lat.compareTo(LAT_MAX) > 0) {
-            throw new BizException(400, "纬度需在 -90 ~ 90 之间（当前 " + lat.toPlainString() + "）");
+            throw new BusinessException(400, "纬度需在 -90 ~ 90 之间（当前 " + lat.toPlainString() + "）");
         }
     }
 

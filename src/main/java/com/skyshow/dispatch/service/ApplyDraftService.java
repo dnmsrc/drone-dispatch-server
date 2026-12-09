@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.service;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.dto.h5.H5ApplyDraftSaveRequest;
 import com.skyshow.dispatch.dto.h5.H5ApplyDraftVO;
@@ -39,18 +39,18 @@ public class ApplyDraftService {
     /**
      * 保存（覆盖）当前用户的草稿。
      *
-     * @throws BizException 400 请求体缺失 / payload 不是字符串 / payload 为空 / 超长
+     * @throws BusinessException 400 请求体缺失 / payload 不是字符串 / payload 为空 / 超长
      */
     public void save(Long userId, H5ApplyDraftSaveRequest request) {
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         // 只接受 JSON 文本字符串：数字/对象/数组/布尔一律拒绝。
         // 若这里按 String 宽松接收，Jackson 会把 {"payload":123} 转成 "123" 存进去，
         // 用户有效草稿被覆盖成非法 JSON，而下次恢复时前端判定「不是对象」静默放弃 ——
         // 表现为「草稿莫名丢失」且服务端毫无报错。类型检查是信封层的事，不涉及解读草稿内容。
         if (!(request.payload() instanceof String rawPayload)) {
-            throw new BizException(400, "payload 必须是 JSON 文本字符串");
+            throw new BusinessException(400, "payload 必须是 JSON 文本字符串");
         }
         String payload = InputLimits.require(
                 rawPayload, InputLimits.APPLY_DRAFT_PAYLOAD, "草稿内容");

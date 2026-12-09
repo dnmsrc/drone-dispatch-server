@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.service;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.ConfigKeys;
 import com.skyshow.dispatch.dto.payment.PaymentConfigUpdateRequest;
 import com.skyshow.dispatch.dto.payment.PaymentConfigVO;
@@ -47,7 +47,7 @@ public class PaymentConfigService {
     public void updateConfig(PaymentConfigUpdateRequest request) {
         requireAdmin();
         if (request == null || request.payExpireMinutes() == null) {
-            throw new BizException(400, "支付时限不能为空");
+            throw new BusinessException(400, "支付时限不能为空");
         }
         int minutes = requireWholeMinutes(request.payExpireMinutes());
         configRepository.upsertValue(ConfigKeys.PAY_EXPIRE_MINUTES, String.valueOf(minutes));
@@ -60,11 +60,11 @@ public class PaymentConfigService {
     private int requireWholeMinutes(BigDecimal raw) {
         BigDecimal value = raw.stripTrailingZeros();
         if (value.scale() > 0) {
-            throw new BizException(400, "支付时限需为整数分钟（当前 " + raw.toPlainString() + "）");
+            throw new BusinessException(400, "支付时限需为整数分钟（当前 " + raw.toPlainString() + "）");
         }
         if (value.compareTo(BigDecimal.valueOf(MIN_EXPIRE)) < 0
                 || value.compareTo(BigDecimal.valueOf(MAX_EXPIRE)) > 0) {
-            throw new BizException(400, "支付时限需在 " + MIN_EXPIRE + "-" + MAX_EXPIRE + " 分钟之间");
+            throw new BusinessException(400, "支付时限需在 " + MIN_EXPIRE + "-" + MAX_EXPIRE + " 分钟之间");
         }
         return value.intValueExact();
     }
@@ -98,10 +98,10 @@ public class PaymentConfigService {
     private void requireAdmin() {
         LoginUser user = LoginUserHolder.get();
         if (user == null) {
-            throw new BizException(401, "未登录或登录已失效，请重新登录");
+            throw new BusinessException(401, "未登录或登录已失效，请重新登录");
         }
         if (!ROLE_ADMIN.equals(user.getRole())) {
-            throw new BizException(403, "无权限：仅管理员可修改支付配置");
+            throw new BusinessException(403, "无权限：仅管理员可修改支付配置");
         }
     }
 }

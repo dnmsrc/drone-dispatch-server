@@ -74,7 +74,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=prod
 
 统一口径：所有响应为 `{ code, message, data }` 信封；业务 / 校验错误走 HTTP 200 + `body.code`，协议与路由级错误（未认证 401、路径不存在 404、方法不支持 405、内容类型不支持 415）返回真实 HTTP 状态。入参长度与领域语义校验都在 Service 层（`common/InputLimits` + 各域校验），不依赖前端控件限制。
 
-代码按 `controller / service / repository / entity / dto / common / config / security` 分层：统一返回体 `Result`、全局异常处理（`GlobalExceptionHandler` + `BizException`/`UnauthorizedException`）、JWT 拦截器与登录上下文（`JwtAuthInterceptor` / `LoginUserHolder`）、CORS 白名单、首次启动默认管理员初始化（`DataInitializer`，仅 `admin_users` 为空时执行一次）。用户端是另一套身份域：`H5AuthInterceptor` / `H5LoginUserHolder`，承载 `/api/h5/**`，令牌带 `typ=user`，两套拦截器互相拒绝对方的令牌（避免 `users.id` 撞 `admin_users.id` 导致越权）。持久层当前用 `JdbcTemplate` 直写 SQL，后续可平滑替换为 MyBatis/JPA 而不动 service 层。
+代码按 `controller / service / repository / entity / dto / common / config / security` 分层：统一返回体 `Result`、全局异常处理（`GlobalExceptionHandler` + `BusinessException`/`UnauthorizedException`）、JWT 拦截器与登录上下文（`JwtAuthInterceptor` / `LoginUserHolder`）、CORS 白名单、首次启动默认管理员初始化（`DataInitializer`，仅 `admin_users` 为空时执行一次）。用户端是另一套身份域：`H5AuthInterceptor` / `H5LoginUserHolder`，承载 `/api/h5/**`，令牌带 `typ=user`，两套拦截器互相拒绝对方的令牌（避免 `users.id` 撞 `admin_users.id` 导致越权）。持久层当前用 `JdbcTemplate` 直写 SQL，后续可平滑替换为 MyBatis/JPA 而不动 service 层。
 
 ## 规划中的服务端职责（待定）
 

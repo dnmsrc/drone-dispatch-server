@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.service;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.UnauthorizedException;
 import com.skyshow.dispatch.config.JwtProperties;
 import com.skyshow.dispatch.dto.AdminUserVO;
@@ -41,7 +41,7 @@ public class AuthService {
 
     public LoginResponse login(LoginRequest request, String clientIp) {
         if (request == null || !hasText(request.username()) || !hasText(request.password())) {
-            throw new BizException(400, "用户名和密码不能为空");
+            throw new BusinessException(400, "用户名和密码不能为空");
         }
 
         String username = request.username().trim();
@@ -49,23 +49,23 @@ public class AuthService {
         long waitSeconds = loginAttemptLimiter.secondsUntilUnlock(attemptKey);
         if (waitSeconds > 0) {
             // 429 沿用统一信封（HTTP 200 + body.code），与登录失败 401 的口径一致
-            throw new BizException(429, "密码错误次数过多，请 " + ((waitSeconds + 59) / 60) + " 分钟后再试");
+            throw new BusinessException(429, "密码错误次数过多，请 " + ((waitSeconds + 59) / 60) + " 分钟后再试");
         }
 
         // 账号不存在与密码错误返回相同提示，避免被枚举用户名；两种失败都计入限流
         AdminUser user = adminUserRepository.findByUsername(username).orElse(null);
         if (user == null) {
             loginAttemptLimiter.recordFailure(attemptKey);
-            throw new BizException(401, "用户名或密码错误");
+            throw new BusinessException(401, "用户名或密码错误");
         }
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             loginAttemptLimiter.recordFailure(attemptKey);
-            throw new BizException(401, "用户名或密码错误");
+            throw new BusinessException(401, "用户名或密码错误");
         }
 
         if (user.getEnabled() == null || user.getEnabled() != 1) {
-            throw new BizException(403, "账号已停用，请联系管理员");
+            throw new BusinessException(403, "账号已停用，请联系管理员");
         }
 
         loginAttemptLimiter.clear(attemptKey);

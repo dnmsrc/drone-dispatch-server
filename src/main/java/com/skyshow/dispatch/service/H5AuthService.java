@@ -1,6 +1,6 @@
 package com.skyshow.dispatch.service;
 
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.H5UnauthorizedException;
 import com.skyshow.dispatch.config.SmsProperties;
 import com.skyshow.dispatch.dto.h5.H5BindPhoneRequest;
@@ -105,7 +105,7 @@ public class H5AuthService {
         String phone = requirePhone(request == null ? null : request.phone());
         long waitSeconds = smsCodeService.secondsUntilResend(phone);
         if (waitSeconds > 0) {
-            throw new BizException(429, "验证码发送过于频繁，请 " + waitSeconds + " 秒后再试");
+            throw new BusinessException(429, "验证码发送过于频繁，请 " + waitSeconds + " 秒后再试");
         }
         String code = smsCodeService.issue(phone);
         // TODO 生产：这里改为调用真实短信服务商下发 code，并且绝不把验证码放进响应；
@@ -124,7 +124,7 @@ public class H5AuthService {
         String code = requireSmsCode(request == null ? null : request.code());
         if (!smsCodeService.verify(phone, code)) {
             // 不区分「没发过」「已过期」「码不对」，避免枚举与试探
-            throw new BizException(40004, "验证码不正确或已过期");
+            throw new BusinessException(40004, "验证码不正确或已过期");
         }
 
         User user = userRepository.findActiveByPhone(phone)
@@ -161,12 +161,12 @@ public class H5AuthService {
         User current = loadActiveUser(tokenUserId);
         if (isBlank(current.getOpenid())) {
             // 手机号登录来的账号还没绑微信：此时拿到的微信资料没有归属账号，不能直接写进来
-            throw new BizException(40006, "当前账号尚未绑定微信，请先在「我的」里绑定微信");
+            throw new BusinessException(40006, "当前账号尚未绑定微信，请先在「我的」里绑定微信");
         }
 
         WechatClient.WechatToken token = wechatClient.exchangeCode(code);
         if (!current.getOpenid().equals(token.openid())) {
-            throw new BizException(40006, "当前账号已绑定其他微信");
+            throw new BusinessException(40006, "当前账号已绑定其他微信");
         }
         WechatClient.WechatProfile profile = wechatClient.fetchUserInfo(token.accessToken(), token.openid());
 
@@ -192,7 +192,7 @@ public class H5AuthService {
         String phone = requirePhone(request == null ? null : request.phone());
         String code = requireSmsCode(request == null ? null : request.code());
         if (!smsCodeService.verify(phone, code)) {
-            throw new BizException(40004, "验证码不正确或已过期");
+            throw new BusinessException(40004, "验证码不正确或已过期");
         }
 
         User current = lockEffectiveUser(tokenUserId);
@@ -203,7 +203,7 @@ public class H5AuthService {
         }
         // 已有别的手机号又要绑新号：一个账号一个手机号，换号涉及旧号名下订单归属，走客服人工处理
         if (!isBlank(current.getPhone())) {
-            throw new BizException(40005, "当前账号已绑定其他手机号，换号请联系客服处理");
+            throw new BusinessException(40005, "当前账号已绑定其他手机号，换号请联系客服处理");
         }
 
         User owner = userRepository.findActiveByPhoneForUpdate(phone).orElse(null);
@@ -241,7 +241,7 @@ public class H5AuthService {
         }
         // 一个账号一个微信；换绑涉及旧微信名下订单归属，走客服
         if (!isBlank(current.getOpenid())) {
-            throw new BizException(40006, "当前账号已绑定其他微信，换绑请联系客服处理");
+            throw new BusinessException(40006, "当前账号已绑定其他微信，换绑请联系客服处理");
         }
 
         User owner = userRepository.findActiveByOpenidForUpdate(openid).orElse(null);
@@ -286,7 +286,7 @@ public class H5AuthService {
                 && !source.getPhone().equals(target.getPhone());
         if (openidConflict || phoneConflict) {
             log.error("账号合并被拒绝：身份位冲突 source={} target={}", sourceId, targetId);
-            throw new BizException(500, "两个账号的身份信息存在冲突，已终止合并，请联系客服处理");
+            throw new BusinessException(500, "两个账号的身份信息存在冲突，已终止合并，请联系客服处理");
         }
 
         // ① 身份位迁移：target 缺的补上；source 的必须置 NULL
@@ -398,7 +398,7 @@ public class H5AuthService {
             // 同一 openid 并发首次登录：唯一索引 uk_users_openid 挡住重复建档，回查已有账号即可
             log.info("openid 并发建档命中唯一索引，改为登录已存在账号");
             return userRepository.findActiveByOpenid(openid)
-                    .orElseThrow(() -> new BizException(500, "创建账号失败，请重试"));
+                    .orElseThrow(() -> new BusinessException(500, "创建账号失败，请重试"));
         }
     }
 
@@ -413,7 +413,7 @@ public class H5AuthService {
 
     private User loadNewUser(long id) {
         return userRepository.findActiveById(id)
-                .orElseThrow(() -> new BizException(500, "创建账号失败，请重试"));
+                .orElseThrow(() -> new BusinessException(500, "创建账号失败，请重试"));
     }
 
     /** 当前登录用户 id（由 H5AuthInterceptor 保证已写入上下文）。 */
@@ -428,10 +428,10 @@ public class H5AuthService {
     private static String requireWechatCode(H5CodeRequest request) {
         String code = request == null ? "" : text(request.code());
         if (code.isEmpty()) {
-            throw new BizException(40001, "缺少微信授权 code（请重新发起微信授权）");
+            throw new BusinessException(40001, "缺少微信授权 code（请重新发起微信授权）");
         }
         if (code.length() > 512) {
-            throw new BizException(40001, "微信授权 code 格式不正确（请重新发起微信授权）");
+            throw new BusinessException(40001, "微信授权 code 格式不正确（请重新发起微信授权）");
         }
         return code;
     }
@@ -439,7 +439,7 @@ public class H5AuthService {
     private static String requirePhone(String raw) {
         String phone = text(raw);
         if (!PHONE_PATTERN.matcher(phone).matches()) {
-            throw new BizException(40002, "请输入正确的手机号");
+            throw new BusinessException(40002, "请输入正确的手机号");
         }
         return phone;
     }
@@ -447,7 +447,7 @@ public class H5AuthService {
     private static String requireSmsCode(String raw) {
         String code = text(raw);
         if (code.isEmpty()) {
-            throw new BizException(40003, "请输入验证码");
+            throw new BusinessException(40003, "请输入验证码");
         }
         return code;
     }

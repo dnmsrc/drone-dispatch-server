@@ -4,7 +4,7 @@ import tools.jackson.core.exc.StreamReadException;
 import tools.jackson.core.exc.StreamWriteException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
-import com.skyshow.dispatch.common.BizException;
+import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.ConfigKeys;
 import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.common.SlotRules;
@@ -88,7 +88,7 @@ public class ScheduleService {
     public void updateGlobal(GlobalScheduleUpdateRequest request) {
         requireAdmin();
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         if (request.defaultSlots() != null) {
             // 复用统一时段规则：整点、去重、排序、非空、≤12、不可重叠
@@ -98,7 +98,7 @@ public class ScheduleService {
         if (request.bookingWindowDays() != null) {
             int window = request.bookingWindowDays();
             if (window < MIN_WINDOW || window > MAX_WINDOW) {
-                throw new BizException(400, "预约窗口需在 7-365 天之间");
+                throw new BusinessException(400, "预约窗口需在 7-365 天之间");
             }
             configRepository.upsertValue(ConfigKeys.SCHEDULE_BOOKING_WINDOW, String.valueOf(window));
         }
@@ -140,10 +140,10 @@ public class ScheduleService {
         LocalDate today = LocalDate.now();
         int window = readBookingWindow();
         if (from.isBefore(today)) {
-            throw new BizException(400, "只能查询今天及以后的档期");
+            throw new BusinessException(400, "只能查询今天及以后的档期");
         }
         if (to.isAfter(today.plusDays(window))) {
-            throw new BizException(400, "只能查询未来 " + window + " 天内的档期");
+            throw new BusinessException(400, "只能查询未来 " + window + " 天内的档期");
         }
         ScheduleMonthVO adminView = getMonth(from, to);
         List<PublicScheduleDayVO> days = adminView.days().stream()
@@ -184,7 +184,7 @@ public class ScheduleService {
     public SaveSlotsResult saveDaySlots(LocalDate date, DaySlotsRequest request) {
         requireAdmin();
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         dayRepository.ensureRow(date);
         ScheduleDay existing = lockDay(date);
@@ -200,7 +200,7 @@ public class ScheduleService {
         // 休整日不允许直接配时段：必须先「恢复营业」。此前是静默把 closed 改回 0，
         // 调用方（脚本 / 第三方 / 未来 H5 管理端）无法感知状态被改，与前端「先恢复营业」话术矛盾。
         if (isClosed(existing)) {
-            throw new BizException(400, "该日为休整日，请先恢复营业再配置接单时段");
+            throw new BusinessException(400, "该日为休整日，请先恢复营业再配置接单时段");
         }
         // 显式时段：空数组合法（不接单）；非空则走统一规则校验
         List<String> wanted = request.slots().isEmpty()
@@ -227,7 +227,7 @@ public class ScheduleService {
                 .toList();
         if (!missing.isEmpty()) {
             if (isClosed(existing)) {
-                throw new BizException(400, "该日已设为休整日但仍有订单占用时段，请先处理订单再修改档期");
+                throw new BusinessException(400, "该日已设为休整日但仍有订单占用时段，请先处理订单再修改档期");
             }
             List<String> merged = mergeKeepingBooked(defaults, booked);
             dayRepository.upsertDay(date, 0, toJson(merged), note);
@@ -262,7 +262,7 @@ public class ScheduleService {
     public void setClosed(LocalDate date, DayClosedRequest request) {
         requireAdmin();
         if (request == null || request.closed() == null) {
-            throw new BizException(400, "休整标记不能为空");
+            throw new BusinessException(400, "休整标记不能为空");
         }
         dayRepository.ensureRow(date);
         ScheduleDay existing = lockDay(date);
@@ -270,7 +270,7 @@ public class ScheduleService {
         if (closed == 1) {
             int booked = dayRepository.countBookedDay(date);
             if (booked > 0) {
-                throw new BizException(400, "该日已有 " + booked + " 单订单，不能设为休整日");
+                throw new BusinessException(400, "该日已有 " + booked + " 单订单，不能设为休整日");
             }
         }
         String note = request.note() != null
@@ -291,7 +291,7 @@ public class ScheduleService {
     public ScheduleCellVO saveDayNote(LocalDate date, DayNoteRequest request) {
         requireAdmin();
         if (request == null) {
-            throw new BizException(400, "请求体不能为空");
+            throw new BusinessException(400, "请求体不能为空");
         }
         String note = InputLimits.optional(request.note(), InputLimits.SCHEDULE_NOTE, "单日说明");
         dayRepository.ensureRow(date);
@@ -346,14 +346,14 @@ public class ScheduleService {
         union.addAll(booked.keySet());
         List<String> merged = new ArrayList<>(union);
         if (merged.size() > SlotRules.MAX_SLOTS_PER_DAY) {
-            throw new BizException(400, "该日保留已订时段后超过 " + SlotRules.MAX_SLOTS_PER_DAY
+            throw new BusinessException(400, "该日保留已订时段后超过 " + SlotRules.MAX_SLOTS_PER_DAY
                     + " 段，请先走改期 / 退款处理订单");
         }
         List<String> overlap = SlotRules.findOverlap(merged);
         if (overlap != null) {
             String bookedSlot = booked.containsKey(overlap.get(0)) ? overlap.get(0) : overlap.get(1);
             String other = bookedSlot.equals(overlap.get(0)) ? overlap.get(1) : overlap.get(0);
-            throw new BizException(400, "时段「" + other + "」与已有订单的时段「" + bookedSlot
+            throw new BusinessException(400, "时段「" + other + "」与已有订单的时段「" + bookedSlot
                     + "」重叠：已订时段不可撤销，请避开后再配置，或先走改期 / 退款流程");
         }
         return merged;
@@ -373,10 +373,10 @@ public class ScheduleService {
     /** 区间合法性：顺序正确且跨度不超过上限（超长区间 = 超量查询，直接 400 挡在入口） */
     private void validateRange(LocalDate from, LocalDate to) {
         if (from == null || to == null || from.isAfter(to)) {
-            throw new BizException(400, "日期区间非法");
+            throw new BusinessException(400, "日期区间非法");
         }
         if (ChronoUnit.DAYS.between(from, to) > MAX_RANGE_DAYS) {
-            throw new BizException(400, "查询区间跨度过长，最多 " + MAX_RANGE_DAYS + " 天");
+            throw new BusinessException(400, "查询区间跨度过长，最多 " + MAX_RANGE_DAYS + " 天");
         }
     }
 
@@ -462,7 +462,7 @@ public class ScheduleService {
             });
             return list == null ? List.of() : list;
         } catch (StreamReadException e) {
-            throw new BizException(500, "档期时段配置数据格式错误");
+            throw new BusinessException(500, "档期时段配置数据格式错误");
         }
     }
 
@@ -470,7 +470,7 @@ public class ScheduleService {
         try {
             return objectMapper.writeValueAsString(slots);
         } catch (StreamWriteException e) {
-            throw new BizException(500, "档期时段序列化失败");
+            throw new BusinessException(500, "档期时段序列化失败");
         }
     }
 
@@ -481,7 +481,7 @@ public class ScheduleService {
         try {
             return LocalDate.parse(date, DATE_FMT);
         } catch (DateTimeParseException | NullPointerException e) {
-            throw new BizException(400, "日期格式错误，应为 YYYY-MM-DD");
+            throw new BusinessException(400, "日期格式错误，应为 YYYY-MM-DD");
         }
     }
 
@@ -495,10 +495,10 @@ public class ScheduleService {
     private void requireAdmin() {
         LoginUser user = LoginUserHolder.get();
         if (user == null) {
-            throw new BizException(401, "未登录或登录已失效，请重新登录");
+            throw new BusinessException(401, "未登录或登录已失效，请重新登录");
         }
         if (!ROLE_ADMIN.equals(user.getRole())) {
-            throw new BizException(403, "无权限：仅管理员可修改档期配置");
+            throw new BusinessException(403, "无权限：仅管理员可修改档期配置");
         }
     }
 }
