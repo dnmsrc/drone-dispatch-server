@@ -1,10 +1,10 @@
 package com.skyshow.dispatch.controller;
 
 import com.skyshow.dispatch.common.Result;
+import com.skyshow.dispatch.dto.venue.VenueAdminVO;
 import com.skyshow.dispatch.dto.venue.VenueCreateRequest;
 import com.skyshow.dispatch.dto.venue.VenueEnabledRequest;
 import com.skyshow.dispatch.dto.venue.VenueUpdateRequest;
-import com.skyshow.dispatch.entity.Venue;
 import com.skyshow.dispatch.service.VenueService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +30,7 @@ public class VenueController {
 
     /** 查询全部未删除的场地列表（含启用/停用，停用态前端以 enabled 标记区分） */
     @GetMapping
-    public Result<List<Venue>> list() {
+    public Result<List<VenueAdminVO>> list() {
         return Result.success(venueService.listVenues());
     }
 
@@ -43,7 +43,7 @@ public class VenueController {
 
     /** 查询单个场地详情；{id} 是路径变量，由 @PathVariable 取出 */
     @GetMapping("/{id}")
-    public Result<Venue> detail(@PathVariable Long id) {
+    public Result<VenueAdminVO> detail(@PathVariable Long id) {
         return Result.success(venueService.getVenueDetail(id));
     }
 

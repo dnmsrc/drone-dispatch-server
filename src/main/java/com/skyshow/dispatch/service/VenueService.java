@@ -3,6 +3,7 @@ package com.skyshow.dispatch.service;
 import com.skyshow.dispatch.common.BusinessException;
 import com.skyshow.dispatch.common.InputLimits;
 import com.skyshow.dispatch.common.VenueCodes;
+import com.skyshow.dispatch.dto.venue.VenueAdminVO;
 import com.skyshow.dispatch.dto.venue.VenueCreateRequest;
 import com.skyshow.dispatch.dto.venue.VenuePublicListVO;
 import com.skyshow.dispatch.dto.venue.VenuePublicVO;
@@ -52,8 +53,10 @@ public class VenueService {
     /* ═══════════════════ 查询 ═══════════════════ */
 
     /** 查询全部未删除的场地列表（含停用态）；仅过滤软删数据，启用与否交由前端展示 */
-    public List<Venue> listVenues() {
-        return venueRepository.findAllVenues();
+    public List<VenueAdminVO> listVenues() {
+        return venueRepository.findAllVenues().stream()
+                .map(this::toAdminVO)
+                .toList();
     }
 
     /**
@@ -70,9 +73,9 @@ public class VenueService {
     }
 
     /** 查询单个场地详情；不存在或已删除统一按 404 抛出 */
-    public Venue getVenueDetail(Long id) {
-        return venueRepository.findById(id)
-                .orElseThrow(() -> new BusinessException(404, "场地不存在或已删除"));
+    public VenueAdminVO getVenueDetail(Long id) {
+        return toAdminVO(venueRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(404, "场地不存在或已删除")));
     }
 
     /* ═══════════════════ 写入 ═══════════════════ */
@@ -279,6 +282,49 @@ public class VenueService {
     }
 
     /* ═══════════════════ 出参装配 ═══════════════════ */
+
+    /**
+     * 实体 → 管理端出参。
+     *
+     * <p>原值直出：不布尔化、不把空串归 null、不补 0 —— 与改造前直接返回实体时的 JSON 一致，
+     * 只去掉 deleted / deletedAt / createdAt / updatedAt 四个内部审计列。
+     */
+    private VenueAdminVO toAdminVO(Venue v) {
+        return new VenueAdminVO(
+                v.getId(),
+                v.getName(),
+                v.getAddress(),
+                v.getLng(),
+                v.getLat(),
+                v.getEnabled(),
+                v.getCity(),
+                v.getAirspace(),
+                v.getHeightM(),
+                v.getClearRadiusM(),
+                v.getEdgeRatio(),
+                v.getLaunchAreaM2(),
+                v.getProjectionMarginM(),
+                v.getCircleOk(),
+                v.getCrowd(),
+                v.getPower(),
+                v.getDistanceToCityKm(),
+                v.getDailyCapacity(),
+                v.getSlotCapacity(),
+                v.getMaxDronesCap(),
+                v.getPermit(),
+                v.getOfficialEvalDone(),
+                v.getUsesSpecificFrequency(),
+                v.getEmcComplex(),
+                v.getBorder(),
+                v.getBorderDistanceKm(),
+                v.getAirportZone(),
+                v.getVirtual(),
+                v.getNote(),
+                v.getSourceType(),
+                v.getSourceRef(),
+                v.getMeasuredAt(),
+                v.getValidUntil());
+    }
 
     /**
      * 实体 → H5 出参。
