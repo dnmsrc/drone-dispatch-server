@@ -13,7 +13,7 @@
 
 已完成基础链路与最小骨架，并交付 **8 个业务域接口**：登录鉴权、场地（含场地档案）、档期、计价、支付、字典、用户（管理端用户列表）、H5 用户端登录。19 张表的 DDL 已落地本地库 `drone_dispatch`（完整建表脚本见 `db/schema.sql`，种子与迁移脚本同目录，演示用户见 `db/seed-users.sql`）。**场地档案**已从 4 个业务列扩到 27 个（23 个档案列：城市/空域/物理条件/容量/合规/备注），并新增 H5 匿名只读 `GET /api/h5/venues`；7 条云南演示档案见 `db/seed-venues.sql`，存量库迁移见 `db/alter-venue-profile.sql`（字段依据与与文档的差异见 `docs/场地档案字段与接口-交付说明.md`）。订单 / 合同 / 退款 / 咨询 / 媒体库的**表结构已建**（`orders`、`order_price_items`、`order_events`、`payments`、`refunds`、`reviews`、`order_media`、`contracts`、`contract_payment_schedule`、`company_bank_accounts`），但 Java 侧尚无对应的 controller/service/repository；H5 端目前只接了登录鉴权（`/api/h5`）、场地清单与**申请单草稿**（`PUT/GET/DELETE /api/h5/apply-draft`，登录态跨设备续填，表 `apply_draft`，存量库迁移见 `db/alter-apply-draft.sql`），下单等业务接口仍在 H5 前端 mock 里（内部路线图、ER 图与测试报告不随仓库公开）。
 
-安全基线（2026-11 先行测试后整改）：仓库内置的 JWT 默认密钥仅限本地开发，`prod` / `production` profile 下仍用默认值会**拒绝启动**；令牌每个请求按 id 查库校验账号存在、启用状态与角色；登录失败按「账号 + IP」限流（默认 5 次 / 5 分钟，可在 `application.yml` 的 `app.security` 下调整，`login-max-failures: 0` 关闭）。
+安全基线（2026-11 先行测试后整改）：仓库内置的 JWT 默认密钥仅限本地开发，`prod` / `production` profile 下仍用默认值会**拒绝启动**；令牌每个请求按 id 查库校验账号存在、启用状态与角色；登录失败按「账号 + IP」限流（默认 5 次 / 5 分钟，可在 `application-dev.yml` / `application-prod.yml` 的 `app.security` 下调整，`login-max-failures: 0` 关闭）。
 
 ## 本地运行
 
@@ -31,6 +31,9 @@ mysql -u root -p drone_dispatch < db/seed-pricing.sql
 
 （`db/` 下的 `alter-*.sql` 是从旧结构迁移用的，新建库执行 `schema.sql` 即可。）
 
+也可以让 MySQL 跑在容器里（需 Docker Desktop）：在本目录执行 `docker compose up -d`，会自动建库并执行
+`db/schema.sql`，库名 / 账号 / 端口与 `application-dev.yml` 一致；口令覆盖方式见 `docker-compose.yml` 顶部注释。
+
 环境变量一律不入库，缺省值仅供本地开发：
 
 | 变量 | 何时需要 | 说明 |
@@ -43,8 +46,12 @@ mysql -u root -p drone_dispatch < db/seed-pricing.sql
 
 ```bash
 cd drone-dispatch-server
-mvn spring-boot:run          # 起在 8080 端口
+mvn spring-boot:run          # 默认 dev profile（读 application-dev.yml），起在 8080 端口
 mvn -DskipTests compile      # 仅编译验证
+
+# 生产口径（读 application-prod.yml）：需先注入 DB_URL / DB_USERNAME / DB_PASSWORD /
+# APP_JWT_SECRET / APP_CORS_ORIGINS，任一缺失即启动失败
+mvn spring-boot:run -Dspring-boot.run.profiles=prod
 ```
 
 微信登录从零跑通的完整步骤（申请测试号、内网穿透、授权域名、逐项排错）见 H5 仓的
