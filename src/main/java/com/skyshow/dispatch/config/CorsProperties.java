@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 跨域（CORS）配置项，绑定 application.yml 中前缀 {@code app.cors} 的内容。
+ * 跨域（CORS）配置项，绑定 profile 配置（application-dev.yml / application-prod.yml）中前缀 {@code app.cors} 的内容。
  *
  * <p>把允许来源、方法、请求头等做成可配置项，开发 / 生产环境各自给白名单，
  * 代码里不写死任何域名；新增可信前端来源时只改 yml，不用改 Java 代码。

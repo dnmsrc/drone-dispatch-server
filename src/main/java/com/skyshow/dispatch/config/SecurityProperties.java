@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * 账号安全相关配置，绑定 application.yml 中前缀 {@code app.security} 的内容。
+ * 账号安全相关配置，绑定 profile 配置（application-dev.yml / application-prod.yml）中前缀 {@code app.security} 的内容。
  * 当前用于首次启动时自动初始化一个管理员账号。
  */
 @Component

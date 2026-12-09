@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * 微信公众号网页授权配置，绑定 application.yml 中前缀 {@code app.wechat} 的内容。
+ * 微信公众号网页授权配置，绑定 profile 配置（application-dev.yml / application-prod.yml）中前缀 {@code app.wechat} 的内容。
  *
  * <p><b>AppSecret 的存放原则</b>：只允许来自环境变量 / 部署配置（{@code WX_APP_SECRET}），
  * 仓库里只留空占位。原因：code 换 openid 必须用 AppSecret，一旦泄露等于任何人都能

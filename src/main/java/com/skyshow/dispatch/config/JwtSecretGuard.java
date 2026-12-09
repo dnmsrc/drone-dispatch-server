@@ -28,7 +28,7 @@ public class JwtSecretGuard {
     private static final Logger log = LoggerFactory.getLogger(JwtSecretGuard.class);
 
     /**
-     * 与 application.yml 中 {@code app.jwt.secret} 的开发默认值保持一致。
+     * 与 application-dev.yml 中 {@code app.jwt.secret} 的开发默认值保持一致。
      * 这个字符串出现在公开仓库里，因此它只能用于本地开发，绝不能作为生产密钥。
      */
     static final String DEV_DEFAULT_SECRET = "dev-only-skyshow-drone-dispatch-jwt-secret-key-0123456789";

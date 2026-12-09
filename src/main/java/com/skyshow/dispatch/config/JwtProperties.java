@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * JWT 配置项，绑定 application.yml 中前缀 {@code app.jwt} 的内容。
+ * JWT 配置项，绑定 profile 配置（application-dev.yml / application-prod.yml）中前缀 {@code app.jwt} 的内容。
  */
 @Component
 @ConfigurationProperties(prefix = "app.jwt")
