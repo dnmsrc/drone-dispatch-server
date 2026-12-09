@@ -1,5 +1,6 @@
 package com.skyshow.dispatch.repository;
 
+import com.skyshow.dispatch.common.BizException;
 import com.skyshow.dispatch.entity.User;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -17,6 +18,9 @@ import java.util.Optional;
 /**
  * users 表数据访问：只写 SQL 与行映射，不含业务规则
  * （手机号脱敏、空值归一在 UserService 做）。
+ *
+ * <p>唯一例外：插入后拿不到自增主键属于写入完整性错误，直接抛 {@link BizException}(500)，
+ * 避免调用方拿着 null 主键继续往下走，也让错误出口与全局异常处理保持一致。
  */
 @Repository
 public class UserRepository {
@@ -196,7 +200,8 @@ public class UserRepository {
         }, keyHolder);
         Number key = keyHolder.getKey();
         if (key == null) {
-            throw new IllegalStateException("users 插入未返回自增主键");
+            // 主键回填失败说明 INSERT 实际未落库；对外统一成 500 文案，不把内部细节回给客户端
+            throw new BizException(500, "用户创建失败，请稍后重试");
         }
         return key.longValue();
     }
